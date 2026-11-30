@@ -238,16 +238,15 @@ if ($econAppToken && $econAgrToken && $kontering && $kontering !== '__bogholder_
         $tekst      = substr($uf['kommentar']['stringValue'] ?? $uf['beskrivelse']['stringValue'] ?? '', 0, 250);
 
         $entry = [
-            'date'         => $today,
-            'dueDate'      => $dueDate,
-            'amount'       => $belob,
-            'currency'     => ['code' => 'DKK'],
-            'text'         => $tekst,
+            'date'          => $today,
+            'dueDate'       => $dueDate,
+            'amount'        => -abs($belob),
+            'currency'      => ['code' => 'DKK'],
+            'text'          => $tekst,
             'contraAccount' => ['accountNumber' => (int)$kontering],
         ];
-        if ($creditorNr) $entry['supplier']       = ['supplierNumber' => $creditorNr];
-        if ($econAfdNr)  $entry['dimensionNumber'] = 1;
-        if ($econAfdNr)  $entry['dimensionKey']   = (string)$econAfdNr;
+        if ($creditorNr) $entry['supplier']                 = ['supplierNumber' => $creditorNr];
+        if ($econAfdNr)  $entry['departmentalDistribution'] = ['departmentalDistributionNumber' => (int)$econAfdNr];
 
         $payload = [
             'accountingYear' => ['year' => date('Y')],
