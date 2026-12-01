@@ -205,8 +205,17 @@ if ($econAppToken && $econAgrToken && $kontering && $kontering !== '__bogholder_
     $today     = substr($now, 0, 10);
 
     if ($econMode === 'leverandorfaktura') {
-        // ── Trin 2: Bilagsnummer-tæller (Firestore counter, starter ved 800000) ─
-        $lastNr = (int)($config['economic_last_voucher_nr']['integerValue'] ?? 799999);
+        // ── Trin 2: Bilagsnummer-tæller ───────────────────────────────────────
+        // Feltet SKAL eksistere og være > 0 — intet stille fallback, da det kan
+        // give duplikerede bilagsnumre i e-conomic.
+        $lastNr = isset($config['economic_last_voucher_nr']['integerValue'])
+            ? (int)$config['economic_last_voucher_nr']['integerValue']
+            : 0;
+        if ($lastNr < 800000) {
+            http_response_code(500);
+            echo json_encode(['error' => 'e-conomic bilagsnummer-tæller er ikke initialiseret korrekt i konfigurationen (skal være ≥ 800000). Ret det i backoffice.']);
+            exit;
+        }
         $nextNr = $lastNr + 1;
         @file_get_contents("{$base}/settings/udlaeg_config?updateMask.fieldPaths=economic_last_voucher_nr", false,
             stream_context_create(['http' => [
