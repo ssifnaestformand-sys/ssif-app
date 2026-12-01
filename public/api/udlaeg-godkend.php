@@ -259,7 +259,7 @@ if ($econAppToken && $econAgrToken && $kontering && $kontering !== '__bogholder_
         if ($econAfdNr)  $entry['departmentalDistribution'] = ['departmentalDistributionNumber' => (int)$econAfdNr];
         if ($regNr && $kontoNr) {
             $entry['paymentDetails'] = [
-                'accountNo'   => str_pad($regNr, 4, '0', STR_PAD_LEFT) . str_pad($kontoNr, 8, '0', STR_PAD_LEFT),
+                'accountNo'   => str_pad(preg_replace('/\D/', '', $regNr), 4, '0', STR_PAD_LEFT) . str_pad(preg_replace('/\D/', '', $kontoNr), 10, '0', STR_PAD_LEFT),
                 'message'     => 'XXXXX',
                 'paymentType' => ['paymentTypeNumber' => 7],
             ];
