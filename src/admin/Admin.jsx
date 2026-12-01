@@ -8208,11 +8208,22 @@ function UdlaegKonfig({ authUser }) {
             {isExpanded && (
               <div style={{ padding: '12px 14px', borderTop: '1px solid var(--border)', background: 'var(--bg)' }}>
                 <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 4 }}>Projektnr. i e-conomic (leverandørfaktura)</label>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 4 }}>Afdelingsnr. i e-conomic (leverandørfaktura)</label>
                   <input type="number" value={a.econAfdelingNr || ''}
                     onChange={e => setAfdelinger(prev => prev.map((x, j) => j === i ? { ...x, econAfdelingNr: e.target.value } : x))}
-                    placeholder="f.eks. 42"
+                    placeholder="f.eks. 13"
                     style={{ width: 180, border: '1.5px solid var(--border)', borderRadius: 7, padding: '6px 10px', fontSize: 13 }} />
+                  <details style={{ marginTop: 6 }}>
+                    <summary style={{ fontSize: 11, color: 'var(--text3)', cursor: 'pointer', userSelect: 'none' }}>Se afdelingsnumre i e-conomic</summary>
+                    <table style={{ marginTop: 6, fontSize: 11, borderCollapse: 'collapse', color: 'var(--text2)' }}>
+                      <thead><tr><th style={{ textAlign: 'left', paddingRight: 16, color: 'var(--text3)', fontWeight: 600 }}>Nr.</th><th style={{ textAlign: 'left', color: 'var(--text3)', fontWeight: 600 }}>Navn</th></tr></thead>
+                      <tbody>
+                        {[[1,'HF'],[2,'Fitness'],[3,'Håndbold'],[4,'Tennis'],[5,'Kajak'],[6,'Badminton'],[7,'Gymnastik'],[8,'Cykling'],[9,'Aktiv om dagen'],[11,'Vinterbadere'],[13,'Floorball'],[14,'Volleyball'],[20,'Fodbold'],[21,'Rema1000 Cup']].map(([nr, navn]) => (
+                          <tr key={nr}><td style={{ paddingRight: 16, paddingTop: 2 }}>{nr}</td><td style={{ paddingTop: 2 }}>{navn}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </details>
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>
                   {valgte.length === 0
