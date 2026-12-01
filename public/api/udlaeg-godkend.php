@@ -247,6 +247,13 @@ if ($econAppToken && $econAgrToken && $kontering && $kontering !== '__bogholder_
         ];
         if ($creditorNr) $entry['supplier']                 = ['supplierNumber' => $creditorNr];
         if ($econAfdNr)  $entry['departmentalDistribution'] = ['departmentalDistributionNumber' => (int)$econAfdNr];
+        if ($regNr && $kontoNr) {
+            $entry['paymentDetails'] = [
+                'accountNo'   => str_pad($regNr, 4, '0', STR_PAD_LEFT) . str_pad($kontoNr, 8, '0', STR_PAD_LEFT),
+                'message'     => 'XXXXX',
+                'paymentType' => ['paymentTypeNumber' => 7],
+            ];
+        }
 
         $payload = [
             'accountingYear' => ['year' => date('Y')],
