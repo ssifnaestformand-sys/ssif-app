@@ -82,7 +82,8 @@ $sentMail = 0;
 $sentSms  = 0;
 $fejlet   = 0;
 
-$mailHtml = byg_afdeling_mail_html($displayName, $afdeling, $besked);
+$mailHtml  = byg_afdeling_mail_html($displayName, $afdeling, $besked);
+$smsSender = afdeling_sms_sender($afdeling);
 
 foreach ($modtagere as $m) {
     $email = $m['email'] ?? '';
@@ -104,7 +105,7 @@ foreach ($modtagere as $m) {
                 'method'        => 'POST',
                 'header'        => "Authorization: Token {$smsKey}\r\nContent-Type: application/json\r\n",
                 'content'       => json_encode([
-                    'sender'     => 'SSIF',
+                    'sender'     => $smsSender,
                     'message'    => $besked,
                     'recipients' => [['msisdn' => $msisdn]],
                 ]),
@@ -148,6 +149,17 @@ echo json_encode([
 ], JSON_UNESCAPED_UNICODE);
 
 // ── Hjælpefunktioner ──────────────────────────────────────────────────────────
+
+function afdeling_sms_sender(string $afdeling): string {
+    // SMS afsender-ID: max 11 tegn, kun A-Z 0-9 og mellemrum
+    $navn = mb_strtoupper($afdeling, 'UTF-8');
+    $navn = strtr($navn, ['Æ' => 'E', 'Ø' => 'O', 'Å' => 'A', 'æ' => 'E', 'ø' => 'O', 'å' => 'A']);
+    $navn = preg_replace('/[^A-Z0-9 ]/', ' ', $navn);
+    $navn = trim((string)preg_replace('/\s+/', ' ', $navn));
+    // "SSIF " = 5 tegn → 6 tegn til afdelingsnavnet
+    $suffix = rtrim(substr($navn, 0, 6));
+    return $suffix ? 'SSIF ' . $suffix : 'SSIF';
+}
 
 function msisdn_fra_e164(string $e164): ?int {
     $digits = preg_replace('/\D/', '', $e164);
