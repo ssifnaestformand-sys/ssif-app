@@ -3659,6 +3659,12 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
   }
 
   const mailKanal = kanal === 'mail' || kanal === 'begge'
+  const smsKanal  = kanal === 'sms'  || kanal === 'begge'
+  const smsDele   = smsParts(besked)
+  const smsPrisPerStk = (smsDele * 0.29).toFixed(2)
+  const smsPrisTotal  = preview && preview.antal_sms > 0
+    ? (smsDele * 0.29 * preview.antal_sms).toFixed(2)
+    : null
 
   const headerEl = (
     <header style={{
@@ -3782,7 +3788,7 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
         )}
 
         {/* Besked */}
-        <div className="form-field" style={{ marginBottom: 16 }}>
+        <div className="form-field" style={{ marginBottom: smsKanal ? 10 : 16 }}>
           <label className="form-label">Besked</label>
           <textarea
             className="form-input"
@@ -3792,6 +3798,32 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
             style={{ resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.55 }}
           />
         </div>
+
+        {/* SMS-prisinfo */}
+        {smsKanal && (
+          <div style={{
+            background: 'var(--surface)', border: '1px solid var(--border)',
+            borderRadius: 10, padding: '10px 14px', marginBottom: 16,
+            display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px 4px', fontSize: 13,
+          }}>
+            <div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', marginBottom: 2 }}>SMS-DELE</div>
+              <div style={{ fontWeight: 700 }}>{smsDele} {smsDele > 1 ? 'dele' : 'del'}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', marginBottom: 2 }}>PR. MODTAGER</div>
+              <div style={{ fontWeight: 700 }}>ca. {smsPrisPerStk} kr.</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', marginBottom: 2 }}>
+                {smsPrisTotal ? `TOTAL (${preview.antal_sms})` : 'TOTAL'}
+              </div>
+              <div style={{ fontWeight: 700, color: smsPrisTotal ? 'var(--green)' : 'var(--text3)' }}>
+                {smsPrisTotal ? `ca. ${smsPrisTotal} kr.` : '— tryk "Se modtagere"'}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Se modtagere */}
         <button
@@ -3810,21 +3842,28 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
             background: preview.antal_mail > 0 || preview.antal_sms > 0 ? 'var(--green-soft)' : 'var(--surface)',
             border: '1.5px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 14,
           }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)', marginBottom: preview.preview?.length ? 8 : 0 }}>
-              {preview.antal_mail > 0 || preview.antal_sms > 0
-                ? <>✉️ {preview.antal_mail} e-mail{preview.antal_mail !== 1 ? 's' : ''} &nbsp;·&nbsp; 💬 {preview.antal_sms} SMS</>
-                : <span style={{ color: 'var(--text3)' }}>Ingen modtagere fundet i {afdeling}</span>
-              }
-            </div>
-            {preview.preview?.length > 0 && (
-              <ul style={{ margin: 0, padding: '0 0 0 18px', color: 'var(--text2)', fontSize: 13 }}>
-                {preview.preview.map((p, i) => <li key={i} style={{ marginBottom: 2 }}>{p}</li>)}
-                {preview.antal_mail > 5 && (
-                  <li style={{ listStyle: 'none', marginLeft: -18, color: 'var(--text3)', fontStyle: 'italic' }}>
-                    …og {preview.antal_mail - 5} flere
-                  </li>
+            {preview.antal_mail === 0 && preview.antal_sms === 0 ? (
+              <span style={{ color: 'var(--text3)', fontSize: 14 }}>Ingen modtagere fundet i {afdeling}</span>
+            ) : (
+              <>
+                {/* Tæller-linje: vis kun relevante kanaler */}
+                <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)', marginBottom: 8 }}>
+                  {mailKanal && <>✉️ {preview.antal_mail} e-mail{preview.antal_mail !== 1 ? 's' : ''}</>}
+                  {mailKanal && smsKanal && <span style={{ color: 'var(--text3)' }}> &nbsp;·&nbsp; </span>}
+                  {smsKanal  && <>💬 {preview.antal_sms} modtager{preview.antal_sms !== 1 ? 'e' : ''} med mobilnummer</>}
+                </div>
+                {/* E-mail liste — kun ved mail-kanal */}
+                {mailKanal && preview.preview?.length > 0 && (
+                  <ul style={{ margin: 0, padding: '0 0 0 18px', color: 'var(--text2)', fontSize: 13 }}>
+                    {preview.preview.map((p, i) => <li key={i} style={{ marginBottom: 2 }}>{p}</li>)}
+                    {preview.antal_mail > 5 && (
+                      <li style={{ listStyle: 'none', marginLeft: -18, color: 'var(--text3)', fontStyle: 'italic' }}>
+                        …og {preview.antal_mail - 5} flere
+                      </li>
+                    )}
+                  </ul>
                 )}
-              </ul>
+              </>
             )}
           </div>
         )}
