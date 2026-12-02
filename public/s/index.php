@@ -329,7 +329,7 @@ EXT;
       </div>
     </form>
     {$statusHtml}
-    <p class="footer">Sejs-Svejb&aelig;k IF</p>
+    <p class="footer">Sejs-Svejb&aelig;k IF &nbsp;&middot;&nbsp; <a href="/legal/privatlivspolitik.html" style="color:#aaa;text-decoration:none" target="_blank" rel="noopener">Privatlivspolitik</a></p>
   </div>
 </div>
 <script>
@@ -417,7 +417,7 @@ KAL;
     {$extraHtml}
     {$kalenderHtml}
     {$statusHtml}
-    <p class="footer">Sejs-Svejb&aelig;k IF</p>
+    <p class="footer">Sejs-Svejb&aelig;k IF &nbsp;&middot;&nbsp; <a href="/legal/privatlivspolitik.html" style="color:#aaa;text-decoration:none" target="_blank" rel="noopener">Privatlivspolitik</a></p>
   </div>
 </div>
 HTML;
@@ -435,7 +435,7 @@ function vis_side_afholdt(array $bf): void {
     <div class="ikon-stor">&#128197;</div>
     <h1>{$titel}</h1>
     <p style="font-size:14px;color:#4a4a4a">Denne begivenhed er allerede afholdt.</p>
-    <p class="footer">Sejs-Svejb&aelig;k IF</p>
+    <p class="footer">Sejs-Svejb&aelig;k IF &nbsp;&middot;&nbsp; <a href="/legal/privatlivspolitik.html" style="color:#aaa;text-decoration:none" target="_blank" rel="noopener">Privatlivspolitik</a></p>
   </div>
 </div>
 HTML;
@@ -454,7 +454,7 @@ function vis_fejl(string $overskrift, string $besked): void {
     <div class="ikon-stor">&#9888;</div>
     <h1>{$overskriftEnc}</h1>
     <p style="font-size:14px;color:#4a4a4a">{$beskedEnc}</p>
-    <p class="footer">Sejs-Svejb&aelig;k IF</p>
+    <p class="footer">Sejs-Svejb&aelig;k IF &nbsp;&middot;&nbsp; <a href="/legal/privatlivspolitik.html" style="color:#aaa;text-decoration:none" target="_blank" rel="noopener">Privatlivspolitik</a></p>
   </div>
 </div>
 HTML;
@@ -578,7 +578,7 @@ ROW;
       {$datoRækker}
       <button type="submit" class="gem-alle-btn">Gem svar</button>
     </form>
-    <p class="footer">Sejs-Svejb&aelig;k IF</p>
+    <p class="footer">Sejs-Svejb&aelig;k IF &nbsp;&middot;&nbsp; <a href="/legal/privatlivspolitik.html" style="color:#aaa;text-decoration:none" target="_blank" rel="noopener">Privatlivspolitik</a></p>
   </div>
 </div>
 <style>
@@ -627,7 +627,7 @@ function vis_tilkendegivelse_bekræftelse(string $navn, array $svar, array $dato
     <p style="font-size:14px;color:#4a4a4a;text-align:center">Dit svar er gemt for {$titel}</p>
     <div class="detaljer">{$rækkerne}</div>
     <p style="font-size:13px;color:#888;text-align:center">Du kan ændre dit svar ved at trykke på linket i mailen igen.</p>
-    <p class="footer">Sejs-Svejb&aelig;k IF</p>
+    <p class="footer">Sejs-Svejb&aelig;k IF &nbsp;&middot;&nbsp; <a href="/legal/privatlivspolitik.html" style="color:#aaa;text-decoration:none" target="_blank" rel="noopener">Privatlivspolitik</a></p>
   </div>
 </div>
 HTML;
@@ -645,7 +645,7 @@ function vis_tilkendegivelse_lukket(array $tf): void {
     <div class="ikon-stor">&#128197;</div>
     <h1>{$titel}</h1>
     <p style="font-size:14px;color:#4a4a4a">Denne tilkendegivelse er lukket — træneren har allerede fordelt holdene.</p>
-    <p class="footer">Sejs-Svejb&aelig;k IF</p>
+    <p class="footer">Sejs-Svejb&aelig;k IF &nbsp;&middot;&nbsp; <a href="/legal/privatlivspolitik.html" style="color:#aaa;text-decoration:none" target="_blank" rel="noopener">Privatlivspolitik</a></p>
   </div>
 </div>
 HTML;

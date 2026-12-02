@@ -31,96 +31,98 @@
 <body>
 <div class="header">
   <h1>Privatlivspolitik</h1>
-  <p>Sejs-Svejbæk Idrætsforening &nbsp;·&nbsp; Version 1.0 &nbsp;·&nbsp; Gælder fra 27. maj 2026</p>
+  <p>Sejs-Svejbæk Idrætsforening &nbsp;·&nbsp; Version 2.0 &nbsp;·&nbsp; Gælder fra 1. december 2026</p>
 </div>
 <div class="content">
 
   <h2>Hvem er vi?</h2>
   <div class="card">
-    <p>Sejs-Svejbæk Idrætsforening (SSIF) er ansvarlig for behandlingen af dine personoplysninger i forbindelse med SSIF-appen.</p>
+    <p>Sejs-Svejbæk Idrætsforening (SSIF) er dataansvarlig for behandlingen af personoplysninger i forbindelse med SSIF Træner — vores digitale trænerværktøj.</p>
     <p><strong>Dataansvarlig:</strong><br>
     Sejs-Svejbæk Idrætsforening<br>
     CVR-nr. 96948859<br>
     <a href="mailto:kontakt@sejssvejbaek-if.dk">kontakt@sejssvejbaek-if.dk</a></p>
   </div>
 
+  <h2>Hvem bruger appen?</h2>
+  <p>SSIF Træner er udelukkende for trænere og ledere i SSIF med en træner- eller lederrolle i Conventus. Forældre har intet login og inviteres ikke til at oprette en konto. Forældre modtager kun beskeder og svarlinks på vegne af deres barns holdtilknytning og behandles som modtagere, ikke brugere.</p>
+
   <h2>Hvilke personoplysninger behandler vi?</h2>
   <p>Vi behandler kun de oplysninger, der er nødvendige for at drive appen.</p>
   <table>
-    <tr><th>Oplysning</th><th>Eksempel</th><th>Hvorfor</th></tr>
-    <tr><td>Navn</td><td>Lars Hansen</td><td>Vises i appen og i beskeder</td></tr>
-    <tr><td>Email-adresse</td><td>lars@example.com</td><td>Login, notifikationer</td></tr>
-    <tr><td>FCM-token</td><td>Teknisk enhedsidentifier</td><td>Levering af push-notifikationer</td></tr>
-    <tr><td>Holdtilknytning</td><td>U12 Drenge</td><td>Vise de rigtige beskeder og events</td></tr>
-    <tr><td>Oprettede beskeder og events</td><td>Tekst og tidspunkter</td><td>Kommunikation via appen</td></tr>
-    <tr><td>Samtykkeoplysninger</td><td>Dato, version og valg</td><td>Dokumentation for GDPR</td></tr>
-    <tr><td>Tidspunkt for seneste login</td><td>Dato og tid</td><td>Vedligehold og sletning af inaktive konti</td></tr>
+    <tr><th>Oplysning</th><th>Hvem vedrører det</th><th>Formål</th></tr>
+    <tr><td>Navn og email</td><td>Trænere/ledere</td><td>Login, visning i appen, afsender på beskeder</td></tr>
+    <tr><td>Conventus-id og holdtilknytning</td><td>Trænere og spillere</td><td>Rollestyring og visning af hold</td></tr>
+    <tr><td>Spillerens fornavn</td><td>Spillere (børn og voksne)</td><td>Vises på svarsider og i oversigter for træneren</td></tr>
+    <tr><td>Tidspunkt for seneste login</td><td>Trænere/ledere</td><td>Vedligehold og sletning af inaktive konti</td></tr>
+    <tr><td>Begivenhed og tilkendegivelse-svar</td><td>Spillere via forældrenes svar</td><td>Trænerens overblik over deltagelse</td></tr>
+    <tr><td>Kommunikationslog</td><td>Trænere (afsender)</td><td>SMS-forbrugsopfølgning — indeholder ikke telefonnumre</td></tr>
+    <tr><td>Udlæg: navn, beskrivelse, beløb, kvittering</td><td>Trænere/ledere</td><td>Godkendelse og bogføring af udlæg</td></tr>
   </table>
-  <p>Vi behandler <strong>ikke</strong> CPR-numre, betalingsoplysninger, helbredsoplysninger eller andre særlige kategorier af personoplysninger.</p>
+  <p>Vi behandler <strong>ikke</strong> CPR-numre, helbredsoplysninger eller andre følsomme kategorier af personoplysninger i særlig forstand (GDPR art. 9).</p>
+  <p><strong>Bankoplysninger (reg+konto)</strong> til brug for tilbagebetaling af udlæg opbevares midlertidigt og slettes automatisk, når udlægget er godkendt eller afvist.</p>
+  <p><strong>Telefonnumre til SMS</strong> hentes live fra Conventus ved udsendelse og gemmes aldrig i vores systemer.</p>
 
   <h2>Hvad bruger vi oplysningerne til?</h2>
   <ul>
-    <li><strong>Login og adgangskontrol:</strong> Din email bruges til at oprette og bekræfte din konto.</li>
-    <li><strong>Holdrelevant kommunikation:</strong> Vi bruger din holdtilknytning til at vise dig de beskeder og events, der er relevante for dig.</li>
-    <li><strong>Push-notifikationer:</strong> Hvis du giver samtykke, sender vi notifikationer til din telefon via Firebase Cloud Messaging (FCM).</li>
-    <li><strong>Email-notifikationer:</strong> Hvis du giver samtykke, sender vi notifikationer på email, når din træner skriver en ny besked eller opretter et event.</li>
-    <li><strong>Trænerkommunikation:</strong> Trænere kan sende beskeder og oprette events for deres hold. Disse oplysninger vises til holdets medlemmer og forældre.</li>
+    <li><strong>Login og adgangskontrol:</strong> Email og Conventus-id bruges til at bekræfte, at kun trænere og ledere får adgang til appen.</li>
+    <li><strong>Begivenheder og tilkendegivelser:</strong> Træneren opretter begivenheder og sender personlige svarlinks til forældre. Svaret vises for træneren og bruges ikke til andre formål.</li>
+    <li><strong>SMS og email til forældre:</strong> Vi sender beskeder til det primære telefonnummer og den primære email, der er registreret på spilleren i Conventus. Forældre kan ikke afmelde sig systemmeddelelser, men træneren sender kun relevante kampindkaldelser og meddelelser.</li>
+    <li><strong>Udlæg:</strong> Træneres udlæg registreres digitalt til brug for foreningens godkendelses- og bogholderflow. Godkendte udlæg videregives til foreningens bogholder og regnskabssystem (e-conomic).</li>
+    <li><strong>SMS-forbrugsopfølgning:</strong> Vi logger antal afsendte SMS-dele pr. hold for at give trænere og kasserer overblik over forbruget. Loggen indeholder ikke telefonnumre.</li>
   </ul>
 
   <h2>Retsgrundlag for behandlingen</h2>
   <div class="card">
-    <p>Vi behandler dine oplysninger på følgende retsgrundlag i henhold til GDPR artikel 6:</p>
+    <p>Vi behandler personoplysninger på følgende retsgrundlag (GDPR art. 6):</p>
     <ul>
-      <li><strong>Berettiget interesse (art. 6, stk. 1, litra f):</strong> Grundlæggende app-funktionalitet — login, holdtilknytning og visning af relevant indhold.</li>
-      <li><strong>Samtykke (art. 6, stk. 1, litra a):</strong> Push-notifikationer og email-notifikationer. Du kan til enhver tid trække dit samtykke tilbage under <em>Profil → Indstillinger</em> i appen.</li>
+      <li><strong>Berettiget interesse (art. 6, stk. 1, litra f):</strong> Drift af foreningens kommunikation med forældre og registrering af udlæg er nødvendig og proportional for SSIF's aktiviteter som idrætsforening.</li>
+      <li><strong>Opfyldelse af aftale (art. 6, stk. 1, litra b):</strong> Behandling af træneres login og holdtilknytning sker som led i rollen som frivillig træner/leder i foreningen.</li>
+      <li><strong>Retlig forpligtelse (art. 6, stk. 1, litra c):</strong> Bogholderimæssig dokumentation af udlæg opbevares i det omfang bogføringsloven kræver det (op til 5 år).</li>
     </ul>
   </div>
 
-  <h2>Hvor opbevares dine oplysninger?</h2>
-  <p><strong>Firebase / Google Cloud:</strong> Vores database og login-system drives af Google Firebase. Google Ireland Ltd. fungerer som vores databehandler og er underlagt Googles Data Processing Agreement (DPA), som opfylder GDPR's krav. Data kan behandles på servere i EU og USA. Overførsler til USA er dækket af EU-godkendte standardkontraktbestemmelser (SCC).</p>
-  <p><strong>one.com (e-mail):</strong> Vi bruger one.com's e-mailservere til at sende notifikations-emails. one.com er et dansk selskab og behandler alene den e-mailadresse, der sendes til, i forbindelse med levering af beskeden.</p>
-  <p>Vi sælger, videregiver eller sætter aldrig dine personoplysninger til rådighed for tredjepart til kommercielle formål.</p>
+  <h2>Vores databehandlere</h2>
+  <p>SSIF er dataansvarlig. Følgende tredjeparter behandler personoplysninger på vegne af SSIF som databehandlere:</p>
+  <table>
+    <tr><th>Leverandør</th><th>Formål</th><th>DPA-grundlag</th></tr>
+    <tr><td><strong>Google Firebase</strong> (Google Ireland Ltd.)</td><td>Database (Firestore), login og filopbevaring</td><td>Google Cloud DPA — SCC for overførsler til USA</td></tr>
+    <tr><td><strong>GatewayAPI</strong> (Intellisoft ApS)</td><td>Levering af SMS til forældre</td><td>GatewayAPI Databehandleraftale</td></tr>
+    <tr><td><strong>e-conomic</strong> (Visma e-conomic A/S)</td><td>Bogføring af godkendte udlæg</td><td>e-conomic Databehandleraftale (Visma)</td></tr>
+    <tr><td><strong>one.com</strong> (One.com A/S)</td><td>Levering af emails til trænere og forældre</td><td>one.com Databehandleraftale</td></tr>
+    <tr><td><strong>Conventus</strong> (Conventus ApS)</td><td>Kilde til member- og holddata (read-only via API)</td><td>Conventus Databehandleraftale</td></tr>
+  </table>
+  <p>Vi sælger, videregiver eller stiller aldrig personoplysninger til rådighed for tredjepart til kommercielle formål.</p>
 
   <h2>Opbevaringsperioder</h2>
   <table>
     <tr><th>Oplysning</th><th>Opbevaringsperiode</th></tr>
-    <tr><td>Konto og profil</td><td>Slettes automatisk 2 år efter seneste login</td></tr>
-    <tr><td>Beskeder og events</td><td>Slettes 2 år efter oprettelse</td></tr>
-    <tr><td>FCM-token</td><td>Opdateres løbende — slettes ved kontosletning</td></tr>
-    <tr><td>Samtykkeoplysninger</td><td>5 år (dokumentationskrav)</td></tr>
+    <tr><td>Trænerkonto og profil</td><td>Slettes automatisk 2 år efter seneste login</td></tr>
+    <tr><td>Begivenheder, svar og kommunikationslog</td><td>Slettes automatisk 3 måneder efter begivenhedens dato</td></tr>
+    <tr><td>Udlæg (navn, beskrivelse, beløb)</td><td>5 år (bogføringspligtig dokumentation)</td></tr>
+    <tr><td>Bankoplysninger (reg+konto)</td><td>Slettes straks ved godkendelse eller afvisning</td></tr>
+    <tr><td>Telefonnumre (SMS-afsendelse)</td><td>Gemmes ikke — hentes live og bruges kun ved udsendelse</td></tr>
   </table>
-  <p>Du kan til enhver tid anmode om sletning af din konto ved at skrive til <a href="mailto:kontakt@sejssvejbaek-if.dk">kontakt@sejssvejbaek-if.dk</a>.</p>
-
-  <h2>Hvem har adgang til dine oplysninger?</h2>
-  <ul>
-    <li><strong>Dig selv:</strong> Du har fuldt indblik i og kontrol over dine egne oplysninger via appen.</li>
-    <li><strong>Trænere:</strong> Trænere på dit hold kan se dit navn i forbindelse med beskeder og events. De kan ikke se din email eller dine loginoplysninger.</li>
-    <li><strong>Administratorer:</strong> Har adgang til de oplysninger, der er nødvendige for at administrere appen.</li>
-    <li><strong>Firebase/Google:</strong> Som vores databehandler, udelukkende i overensstemmelse med vores databehandleraftale.</li>
-    <li><strong>one.com:</strong> Modtager alene den e-mailadresse, der sendes til, i forbindelse med afsendelse af emails.</li>
-  </ul>
 
   <h2>Dine rettigheder</h2>
   <div class="card">
     <ul>
-      <li><strong>Ret til indsigt:</strong> Du kan anmode om at se, hvilke oplysninger vi har registreret om dig.</li>
-      <li><strong>Ret til berigtigelse:</strong> Forkerte eller ufuldstændige oplysninger kan du anmode om at få rettet.</li>
-      <li><strong>Ret til sletning:</strong> Du kan anmode om at få dine oplysninger slettet.</li>
-      <li><strong>Ret til dataportabilitet:</strong> Du kan anmode om at modtage dine oplysninger i et maskinlæsbart format.</li>
+      <li><strong>Ret til indsigt:</strong> Du kan anmode om at se, hvilke oplysninger vi har om dig.</li>
+      <li><strong>Ret til berigtigelse:</strong> Forkerte oplysninger kan anmodes rettet. Bemærk at stamdata som navn og email styres fra Conventus.</li>
+      <li><strong>Ret til sletning:</strong> Du kan anmode om sletning af din konto. Bogholderimæssig data om udlæg kan ikke slettes inden for bogføringens opbevaringspligt.</li>
       <li><strong>Ret til indsigelse:</strong> Du kan gøre indsigelse mod behandling baseret på berettiget interesse.</li>
-      <li><strong>Ret til tilbagetrækning af samtykke:</strong> Du kan til enhver tid trække dit samtykke tilbage under <em>Profil → Indstillinger</em>.</li>
     </ul>
     <hr>
     <p>Skriv til <a href="mailto:kontakt@sejssvejbaek-if.dk">kontakt@sejssvejbaek-if.dk</a> for at gøre brug af dine rettigheder. Vi besvarer henvendelser inden for 30 dage.</p>
     <p style="margin-top:10px">Du har desuden ret til at klage til <strong>Datatilsynet</strong>:<br>
-    Carl Jacobsens Vej 35, 2500 Valby &nbsp;·&nbsp; <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a> &nbsp;·&nbsp; <a href="https://www.datatilsynet.dk" target="_blank">www.datatilsynet.dk</a></p>
+    Carl Jacobsens Vej 35, 2500 Valby &nbsp;·&nbsp; <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a> &nbsp;·&nbsp; <a href="https://www.datatilsynet.dk" target="_blank" rel="noopener">www.datatilsynet.dk</a></p>
   </div>
 
   <h2>Cookies og tracking</h2>
-  <p>SSIF-appen bruger <strong>ingen cookies</strong> og ingen tracking-teknologier. Vi indsamler ikke anonymiserede brugsdata, statistik eller lignende.</p>
+  <p>SSIF Træner bruger <strong>ingen cookies</strong> og ingen tracking-teknologier. Vi indsamler ikke anonymiserede brugsdata, statistik eller lignende.</p>
 
   <h2>Ændringer til denne politik</h2>
-  <p>Hvis vi ændrer vores privatlivspolitik på en måde, der påvirker dine rettigheder, orienterer vi dig i appen og beder om fornyet samtykke, hvis det er nødvendigt.</p>
+  <p>Hvis vi ændrer vores privatlivspolitik på en måde, der berører dine rettigheder, orienterer vi trænere og ledere i appen. Versionshistorik fremgår af overskriften øverst på denne side.</p>
 
   <div class="footer">
     <address>Sejs-Svejbæk Idrætsforening &nbsp;·&nbsp; CVR 96948859 &nbsp;·&nbsp; <a href="mailto:kontakt@sejssvejbaek-if.dk">kontakt@sejssvejbaek-if.dk</a></address>

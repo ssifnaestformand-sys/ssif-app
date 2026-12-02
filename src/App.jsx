@@ -247,6 +247,9 @@ function LoginScreen() {
           </p>
         </div>
         {error && <p style={{ marginTop: 14, textAlign: 'center', fontSize: 13, color: 'var(--red)' }}>{error}</p>}
+        <p style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'center', marginTop: 12 }}>
+          <a href="/legal/privatlivspolitik.html" target="_blank" rel="noopener" style={{ color: 'var(--text3)' }}>Privatlivspolitik</a>
+        </p>
       </div>
     </div>
   )
