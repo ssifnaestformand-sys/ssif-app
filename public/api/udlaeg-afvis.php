@@ -18,13 +18,14 @@ set_cors_headers();
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); echo json_encode(['error' => 'Kun POST']); exit; }
 
-$auth       = trainer_auth();
-$uid        = $auth['uid'];
-$email      = $auth['email'];
+$auth        = trainer_auth();
+$uid         = $auth['uid'];
+$email       = $auth['email'];
+$allEmails   = $auth['allEmails'];
 $displayName = $auth['displayName'] ?: $email;
-$fsToken    = $auth['fsToken'];
-$projectId  = $auth['projectId'];
-$base       = $auth['base'];
+$fsToken     = $auth['fsToken'];
+$projectId   = $auth['projectId'];
+$base        = $auth['base'];
 
 $raw          = json_decode(file_get_contents('php://input'), true) ?: [];
 $udlaegId     = trim($raw['udlaegId']    ?? '');
@@ -45,11 +46,15 @@ $hbEmail    = $config['hb_formand_email']['stringValue'] ?? '';
 
 $afdeling     = $uf['afdeling']['stringValue'] ?? '';
 $status       = $uf['status']['stringValue']   ?? '';
-$formandEmail = $afdelinger[$afdeling]['formand_email'] ?? '';
+$formandEmail = strtolower($afdelinger[$afdeling]['formand_email'] ?? '');
+$hbEmail      = strtolower($hbEmail);
 
-// ── Autorisationstjek ─────────────────────────────────────────────────────────
-$erFormand = $email && $email === $formandEmail;
-$erHB      = $email && $email === $hbEmail;
+$godkenderEmailOverride = strtolower($uf['godkenderEmail']['stringValue'] ?? '');
+
+// ── Autorisationstjek — samme logik som udlaeg-godkend.php ───────────────────
+$erTildelteGodkender = $godkenderEmailOverride && in_array($godkenderEmailOverride, $allEmails, true);
+$erFormand = in_array($formandEmail, $allEmails, true) || $erTildelteGodkender;
+$erHB      = in_array($hbEmail,      $allEmails, true) || $erTildelteGodkender;
 
 $maaAfvise = ($status === 'afventer_formand' && $erFormand)
           || ($status === 'afventer_hb'      && $erHB);
