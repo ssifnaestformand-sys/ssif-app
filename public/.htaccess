@@ -2,9 +2,6 @@
 # Må IKKE committes med en rigtig nøgle
 SetEnv CONVENTUS_KEY CONVENTUS_KEY_PLACEHOLDER
 
-# CRON_SECRET bruges til at autentificere cleanup-old-data.php fra cron-job
-SetEnv CRON_SECRET CRON_SECRET_PLACEHOLDER
-
 # Sikkerhedsheaders
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"

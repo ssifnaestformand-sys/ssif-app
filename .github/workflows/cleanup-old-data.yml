@@ -1,0 +1,19 @@
+name: Ugentlig data-retention cleanup
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'   # Mandag kl. 03:00 UTC
+  workflow_dispatch:        # Kan også køres manuelt fra GitHub Actions-siden
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Slet data ældre end 3 måneder
+        run: |
+          HTTP=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+            https://app.sejssvejbaek-if.dk/api/cleanup-old-data.php \
+            -H "X-Sync-Secret: ${{ secrets.SYNC_SECRET }}" \
+            --max-time 120 || echo "timeout")
+          echo "cleanup HTTP: $HTTP"
+          [[ "$HTTP" =~ ^[45] ]] && echo "Cleanup fejlede" && exit 1 || true

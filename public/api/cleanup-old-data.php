@@ -17,10 +17,10 @@
 
 header('Content-Type: application/json; charset=utf-8');
 
-// ── Autentificering via cron-secret ──────────────────────────────────────────
-$cronSecret = getenv('CRON_SECRET') ?: '';
-$givetSecret = $_SERVER['HTTP_X_CRON_SECRET'] ?? '';
-if (!$cronSecret || !hash_equals($cronSecret, $givetSecret)) {
+// ── Autentificering via sync-secret (samme nøgle som de øvrige cron-jobs) ────
+$syncSecret  = getenv('SYNC_SECRET') ?: '';
+$givetSecret = $_SERVER['HTTP_X_SYNC_SECRET'] ?? '';
+if (!$syncSecret || !hash_equals($syncSecret, $givetSecret)) {
     http_response_code(403);
     echo json_encode(['error' => 'Uautoriseret']);
     exit;
