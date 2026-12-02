@@ -3317,17 +3317,20 @@ function UdlaegFormScreen({ user, onBack, onSaved }) {
             <label className="form-label">REG-NR</label>
             <input className="form-input" type="text" inputMode="numeric" maxLength={4}
               placeholder="1234"
-              value={regNr} onChange={e => setRegNr(e.target.value.replace(/\D/g, ''))} />
+              value={regNr} onChange={e => setRegNr(e.target.value.replace(/\D/g, '').slice(0, 4))} />
           </div>
           <div className="form-field">
             <label className="form-label">KONTO-NR</label>
-            <input className="form-input" type="text" inputMode="numeric" maxLength={12}
+            <input className="form-input" type="text" inputMode="numeric" maxLength={10}
               placeholder="12345678"
-              value={kontoNr} onChange={e => setKontoNr(e.target.value.replace(/\D/g, ''))} />
+              value={kontoNr} onChange={e => setKontoNr(e.target.value.replace(/\D/g, '').slice(0, 10))} />
+            <span style={{ fontSize: 12, color: 'var(--text3)' }}>
+              6–10 cifre — foranstilles nuller til 10 cifre
+            </span>
           </div>
           {error && <p style={{ color: 'var(--red)', fontSize: 13, margin: 0 }}>{error}</p>}
           <button className="btn btn-primary"
-            disabled={!kvitUrl || !regNr || !kontoNr || uploading}
+            disabled={!kvitUrl || regNr.length !== 4 || kontoNr.length < 6 || kontoNr.length > 10 || uploading}
             onClick={() => setStep(2)}>
             Næste →
           </button>

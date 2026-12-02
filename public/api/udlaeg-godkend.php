@@ -262,7 +262,7 @@ if ($econAppToken && $econAgrToken && $kontering) {
         if ($regNr && $kontoNr) {
             $entry['paymentDetails'] = [
                 'accountNo'   => str_pad(preg_replace('/\D/', '', $regNr), 4, '0', STR_PAD_LEFT) . str_pad(preg_replace('/\D/', '', $kontoNr), 10, '0', STR_PAD_LEFT),
-                'message'     => 'XXXXX',
+                'message'     => 'SSIF Udlaeg',
                 'paymentType' => ['paymentTypeNumber' => 7],
             ];
         }
