@@ -200,7 +200,7 @@ $econMode     = $config['economic_mode']['stringValue'] ?? 'kladde';
 $econResult   = null;
 $econRaw      = '';
 
-if ($econAppToken && $econAgrToken && $kontering && $kontering !== '__bogholder__') {
+if ($econAppToken && $econAgrToken && $kontering) {
     $journalNr = (int)($config['economic_journal_nr']['integerValue'] ?? 1);
     $today     = substr($now, 0, 10);
 
@@ -252,9 +252,11 @@ if ($econAppToken && $econAgrToken && $kontering && $kontering !== '__bogholder_
             'amount'                => -abs($belob),
             'currency'              => ['code' => 'DKK'],
             'text'                  => $tekst,
-            'contraAccount'         => ['accountNumber' => (int)$kontering],
             'supplierInvoiceNumber' => substr($uf['afsenderNavn']['stringValue'] ?? '', 0, 30),
         ];
+        if ($kontering !== '__bogholder__') {
+            $entry['contraAccount'] = ['accountNumber' => (int)$kontering];
+        }
         if ($creditorNr) $entry['supplier']                 = ['supplierNumber' => $creditorNr];
         if ($econAfdNr)  $entry['departmentalDistribution'] = ['departmentalDistributionNumber' => (int)$econAfdNr];
         if ($regNr && $kontoNr) {
@@ -311,7 +313,7 @@ if ($econAppToken && $econAgrToken && $kontering && $kontering !== '__bogholder_
 $econStatus    = 'skipped';
 $econSvarStr   = '';
 $econVoucherId = null;
-if ($econAppToken && $econAgrToken && $kontering && $kontering !== '__bogholder__') {
+if ($econAppToken && $econAgrToken && $kontering) {
     $econIsError = isset($econResult['message']) || isset($econResult['httpStatusCode']) || isset($econResult['errorCode']);
     if ($econResult && !$econIsError) {
         $econStatus    = 'posted';
