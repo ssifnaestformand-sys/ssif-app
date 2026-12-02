@@ -2028,8 +2028,12 @@ function SupportScreen({ user, onBack }) {
   const [expanded, setExpanded] = useState(null)
 
   useEffect(() => {
-    getDocs(query(collection(db, 'support'), where('status', '==', 'faq'), orderBy('createdAt', 'desc')))
-      .then(s => setFaqs(s.docs.map(d => ({ id: d.id, ...d.data() }))))
+    getDocs(query(collection(db, 'support'), where('status', '==', 'faq')))
+      .then(s => {
+        const items = s.docs.map(d => ({ id: d.id, ...d.data() }))
+        items.sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0))
+        setFaqs(items)
+      })
       .catch(() => {})
   }, [])
 
