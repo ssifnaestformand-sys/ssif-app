@@ -2112,34 +2112,53 @@ function SupportScreen({ user, onBack }) {
           🙋 Stil et spørgsmål
         </button>
 
-        {faqs.length > 0 && (
-          <>
-            <h2 style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>Ofte stillede spørgsmål</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {faqs.map(faq => (
-                <div key={faq.id} style={{
-                  background: 'var(--bg)', border: '1px solid var(--border)',
-                  borderRadius: 12, overflow: 'hidden',
-                }}>
-                  <button onClick={() => setExpanded(expanded === faq.id ? null : faq.id)} style={{
-                    width: '100%', background: 'none', border: 'none', cursor: 'pointer',
-                    padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left',
-                  }}>
-                    <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.4 }}>
-                      {faq.question}
-                    </span>
-                    <span style={{ fontSize: 18, color: 'var(--text3)', transform: expanded === faq.id ? 'rotate(90deg)' : 'none', transition: 'transform .15s', flexShrink: 0 }}>›</span>
-                  </button>
-                  {expanded === faq.id && faq.answer && (
-                    <div style={{ padding: '0 14px 14px', fontSize: 14, color: 'var(--text2)', lineHeight: 1.6, borderTop: '1px solid var(--border)' }}>
-                      <div style={{ paddingTop: 12 }}>{faq.answer}</div>
+        {faqs.length > 0 && (() => {
+          const grouped = faqs.reduce((acc, faq) => {
+            const kat = faq.category || 'Andet'
+            if (!acc[kat]) acc[kat] = []
+            acc[kat].push(faq)
+            return acc
+          }, {})
+          const kategorier = Object.keys(grouped)
+          return (
+            <>
+              <h2 style={{ fontSize: 15, fontWeight: 800, marginBottom: 16 }}>Ofte stillede spørgsmål</h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                {kategorier.map(kat => (
+                  <div key={kat}>
+                    <div style={{
+                      fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.6px',
+                      color: 'var(--text3)', marginBottom: 8,
+                    }}>{kat}</div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {grouped[kat].map(faq => (
+                        <div key={faq.id} style={{
+                          background: 'var(--bg)', border: '1px solid var(--border)',
+                          borderRadius: 12, overflow: 'hidden',
+                        }}>
+                          <button onClick={() => setExpanded(expanded === faq.id ? null : faq.id)} style={{
+                            width: '100%', background: 'none', border: 'none', cursor: 'pointer',
+                            padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left',
+                          }}>
+                            <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.4 }}>
+                              {faq.question}
+                            </span>
+                            <span style={{ fontSize: 18, color: 'var(--text3)', transform: expanded === faq.id ? 'rotate(90deg)' : 'none', transition: 'transform .15s', flexShrink: 0 }}>›</span>
+                          </button>
+                          {expanded === faq.id && faq.answer && (
+                            <div style={{ padding: '0 14px 14px', fontSize: 14, color: 'var(--text2)', lineHeight: 1.6, borderTop: '1px solid var(--border)' }}>
+                              <div style={{ paddingTop: 12, whiteSpace: 'pre-line' }}>{faq.answer}</div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )
+        })()}
 
         {faqs.length === 0 && (
           <p style={{ fontSize: 14, color: 'var(--text3)', textAlign: 'center', marginTop: 16 }}>

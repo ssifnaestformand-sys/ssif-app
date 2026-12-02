@@ -4587,6 +4587,7 @@ function KommunikationPage({ authUser, userDoc }) {
 // ─── Support Page ─────────────────────────────────────────────────────────────
 
 const SUPPORT_CATEGORIES = ['Login', 'Hold', 'Notifikationer', 'Beskeder', 'Andet']
+const FAQ_KATEGORIER     = ['Udlæg', 'Begivenheder', 'Hold og spillere', 'Login', 'Beskeder', 'Andet']
 const SUPPORT_FILTERS    = [
   { id: 'afventer', label: 'Afventer' },
   { id: 'besvaret', label: 'Besvaret' },
@@ -4595,12 +4596,13 @@ const SUPPORT_FILTERS    = [
 ]
 
 function SupportPage({ authUser }) {
-  const [items,      setItems]      = useState([])
-  const [loading,    setLoading]    = useState(true)
-  const [filter,     setFilter]     = useState('afventer')
-  const [expandedId, setExpandedId] = useState(null)
-  const [answerDraft, setAnswerDraft] = useState({})
-  const [saving,     setSaving]     = useState(null)
+  const [items,        setItems]        = useState([])
+  const [loading,      setLoading]      = useState(true)
+  const [filter,       setFilter]       = useState('afventer')
+  const [expandedId,   setExpandedId]   = useState(null)
+  const [answerDraft,  setAnswerDraft]  = useState({})
+  const [saving,       setSaving]       = useState(null)
+  const [faqKatPicker, setFaqKatPicker] = useState({})
 
   function load() {
     setLoading(true)
@@ -4647,11 +4649,20 @@ function SupportPage({ authUser }) {
     setSaving(null)
   }
 
-  async function setStatus(item, status) {
+  async function setStatus(item, status, faqKategori) {
     try {
-      await updateDoc(doc(db, 'support', item.id), { status })
+      const updates = { status }
+      if (status === 'faq' && faqKategori) updates.category = faqKategori
+      await updateDoc(doc(db, 'support', item.id), updates)
       load()
     } catch { alert('Fejl') }
+  }
+
+  function openKatPicker(item) {
+    setFaqKatPicker(prev => ({ ...prev, [item.id]: item.category || 'Andet' }))
+  }
+  function closeKatPicker(itemId) {
+    setFaqKatPicker(prev => { const n = { ...prev }; delete n[itemId]; return n })
   }
 
   async function handleDelete(item) {
@@ -4768,14 +4779,50 @@ function SupportPage({ authUser }) {
                   {item.answer ? 'Rediger svar' : 'Besvar'}
                 </button>
                 {item.status !== 'faq' && item.answer && (
-                  <button className="btn btn-ghost btn-sm" onClick={() => setStatus(item, 'faq')}>
-                    ★ Marker som FAQ
-                  </button>
+                  faqKatPicker[item.id] !== undefined ? (
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <select
+                        value={faqKatPicker[item.id]}
+                        onChange={e => setFaqKatPicker(prev => ({ ...prev, [item.id]: e.target.value }))}
+                        style={{ fontSize: 13, padding: '3px 6px', borderRadius: 6, border: '1px solid #d1d5db' }}
+                      >
+                        {FAQ_KATEGORIER.map(k => <option key={k}>{k}</option>)}
+                      </select>
+                      <button className="btn btn-primary btn-sm" onClick={() => { setStatus(item, 'faq', faqKatPicker[item.id]); closeKatPicker(item.id) }}>
+                        ★ Gem som FAQ
+                      </button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => closeKatPicker(item.id)}>Annuller</button>
+                    </div>
+                  ) : (
+                    <button className="btn btn-ghost btn-sm" onClick={() => openKatPicker(item)}>
+                      ★ Marker som FAQ
+                    </button>
+                  )
                 )}
                 {item.status === 'faq' && (
-                  <button className="btn btn-ghost btn-sm" onClick={() => setStatus(item, 'besvaret')}>
-                    Fjern fra FAQ
-                  </button>
+                  faqKatPicker[item.id] !== undefined ? (
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <select
+                        value={faqKatPicker[item.id]}
+                        onChange={e => setFaqKatPicker(prev => ({ ...prev, [item.id]: e.target.value }))}
+                        style={{ fontSize: 13, padding: '3px 6px', borderRadius: 6, border: '1px solid #d1d5db' }}
+                      >
+                        {FAQ_KATEGORIER.map(k => <option key={k}>{k}</option>)}
+                      </select>
+                      <button className="btn btn-primary btn-sm" onClick={() => { setStatus(item, 'faq', faqKatPicker[item.id]); closeKatPicker(item.id) }}>
+                        Gem kategori
+                      </button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => closeKatPicker(item.id)}>Annuller</button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, color: '#1d4ed8', background: '#dbeafe', borderRadius: 10, padding: '2px 8px', fontWeight: 600 }}>
+                        {item.category || 'Uden kategori'}
+                      </span>
+                      <button className="btn btn-ghost btn-sm" onClick={() => openKatPicker(item)}>Skift kategori</button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => setStatus(item, 'besvaret')}>Fjern fra FAQ</button>
+                    </div>
+                  )
                 )}
                 {item.status === 'afventer' && item.answer && (
                   <button className="btn btn-ghost btn-sm" onClick={() => setStatus(item, 'besvaret')}>
