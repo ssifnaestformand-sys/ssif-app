@@ -98,6 +98,7 @@ if ($afsenderEmail) {
         'afdeling'               => $afdeling,
         'belob'                  => (float)($uf['belob']['doubleValue'] ?? 0),
         'beskrivelse'            => $uf['beskrivelse']['stringValue']   ?? '',
+        'kvitteringUrl'          => $uf['kvitteringUrl']['stringValue'] ?? '',
         'afvisningsBeskrivelse'  => $begrundelse,
     ];
     smtp_send_html($afsenderEmail, 'Dit udlæg er blevet afvist', byg_udlaeg_afvist_html($aData));

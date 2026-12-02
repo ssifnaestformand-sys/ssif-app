@@ -338,10 +338,14 @@ HTML;
 }
 
 function byg_udlaeg_afvist_html(array $u): string {
-    $bel    = number_format((float)$u['belob'], 2, ',', '.');
-    $besk   = nl2br(htmlspecialchars($u['beskrivelse']));
-    $afd    = htmlspecialchars($u['afdeling']);
-    $grund  = nl2br(htmlspecialchars($u['afvisningsBeskrivelse'] ?? ''));
+    $bel      = number_format((float)$u['belob'], 2, ',', '.');
+    $besk     = nl2br(htmlspecialchars($u['beskrivelse']));
+    $afd      = htmlspecialchars($u['afdeling']);
+    $grund    = nl2br(htmlspecialchars($u['afvisningsBeskrivelse'] ?? ''));
+    $kvitUrl  = htmlspecialchars($u['kvitteringUrl'] ?? '');
+    $kvitHtml = $kvitUrl
+        ? "<tr><td style=\"padding:9px 14px;font-size:12px;font-weight:700;color:#888;width:30%;border-bottom:1px solid #dde5dd\">Kvittering</td><td style=\"padding:9px 14px;font-size:14px;border-bottom:1px solid #dde5dd\"><a href=\"{$kvitUrl}\" style=\"color:#1a5c2a\">Se kvittering &rarr;</a></td></tr>"
+        : '';
     return <<<HTML
 <!DOCTYPE html><html lang="da"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f4f6f4;font-family:system-ui,-apple-system,sans-serif">
@@ -356,9 +360,10 @@ function byg_udlaeg_afvist_html(array $u): string {
       <tr><td style="padding:9px 14px;font-size:12px;font-weight:700;color:#888;width:30%;border-bottom:1px solid #dde5dd">Afdeling</td><td style="padding:9px 14px;font-size:14px;font-weight:600;color:#1a1a1a;border-bottom:1px solid #dde5dd">{$afd}</td></tr>
       <tr><td style="padding:9px 14px;font-size:12px;font-weight:700;color:#888;width:30%;border-bottom:1px solid #dde5dd">Bel&oslash;b</td><td style="padding:9px 14px;font-size:14px;font-weight:600;color:#1a1a1a;border-bottom:1px solid #dde5dd">{$bel} kr.</td></tr>
       <tr><td style="padding:9px 14px;font-size:12px;font-weight:700;color:#888;width:30%;border-bottom:1px solid #dde5dd">Beskrivelse</td><td style="padding:9px 14px;font-size:14px;color:#333;border-bottom:1px solid #dde5dd">{$besk}</td></tr>
+      {$kvitHtml}
       <tr><td style="padding:9px 14px;font-size:12px;font-weight:700;color:#888;width:30%">Begrundelse</td><td style="padding:9px 14px;font-size:14px;color:#dc2626">{$grund}</td></tr>
     </table>
-    <p style="margin:0 0 20px;font-size:13px;color:#555">Kontakt din afdeling&aelig;formand for yderligere information.</p>
+    <p style="margin:0 0 20px;font-size:13px;color:#555">Kontakt din afdelingsformand for yderligere information.</p>
     <p style="margin:0;font-size:12px;color:#aaa;text-align:center">Venlig hilsen &middot; Sejs-Svejb&aelig;k IF</p>
   </td></tr>
 </table></td></tr></table></body></html>
