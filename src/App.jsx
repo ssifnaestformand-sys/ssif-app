@@ -3657,29 +3657,39 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
 
   const mailKanal = kanal === 'mail' || kanal === 'begge'
 
+  const headerEl = (
+    <header style={{
+      background: 'var(--green)', color: '#fff',
+      paddingTop: 'calc(env(safe-area-inset-top, 0px) + 13px)',
+      paddingBottom: '14px', paddingLeft: '8px', paddingRight: '16px',
+      display: 'flex', alignItems: 'center', gap: 4,
+    }}>
+      <button onClick={onBack} style={{
+        background: 'none', border: 'none', color: '#fff', cursor: 'pointer',
+        padding: '8px', display: 'flex', alignItems: 'center', flexShrink: 0,
+      }}>
+        <ChevronIcon style={{ transform: 'rotate(180deg)' }} />
+      </button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.2 }}>📢 Afdeling</div>
+        <div style={{ fontSize: 12, opacity: 0.8, marginTop: 2 }}>{afdeling}</div>
+      </div>
+    </header>
+  )
+
   if (result) {
     return (
       <div className="screen">
-        <header style={{
-          background: 'var(--green)', color: '#fff',
-          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 13px)',
-          paddingBottom: '14px', paddingLeft: '16px', paddingRight: '14px',
-          display: 'flex', alignItems: 'center', gap: 8,
-        }}>
-          <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}>
-            <ChevronIcon style={{ transform: 'rotate(180deg)' }} />
-          </button>
-          <span style={{ fontWeight: 800, fontSize: 17, flex: 1 }}>Afdeling</span>
-        </header>
-        <main style={{ padding: '32px 16px', maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-          <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>Besked sendt</h2>
-          <p style={{ color: 'var(--text3)', fontSize: 15, marginBottom: 24 }}>
-            {result.sendt_mail > 0 && <>{result.sendt_mail} e-mail{result.sendt_mail !== 1 ? 's' : ''}<br /></>}
-            {result.sendt_sms > 0 && <>{result.sendt_sms} SMS<br /></>}
-            {result.fejlet > 0 && <span style={{ color: '#c0392b' }}>{result.fejlet} fejlede</span>}
+        {headerEl}
+        <main style={{ padding: '40px 20px', maxWidth: 540, margin: '0 auto', width: '100%', textAlign: 'center' }}>
+          <div style={{ fontSize: 52, marginBottom: 14 }}>✅</div>
+          <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>Besked sendt!</h2>
+          <p style={{ color: 'var(--text3)', fontSize: 15, lineHeight: 1.6, marginBottom: 28 }}>
+            {result.sendt_mail > 0 && <span style={{ display: 'block' }}>{result.sendt_mail} e-mail{result.sendt_mail !== 1 ? 's' : ''} afsendt</span>}
+            {result.sendt_sms > 0 && <span style={{ display: 'block' }}>{result.sendt_sms} SMS afsendt</span>}
+            {result.fejlet > 0 && <span style={{ display: 'block', color: 'var(--red)', marginTop: 4 }}>{result.fejlet} fejlede</span>}
           </p>
-          <button onClick={onBack} className="btn-primary" style={{ maxWidth: 240, margin: '0 auto', display: 'block' }}>
+          <button onClick={onBack} className="btn btn-primary">
             Tilbage til oversigt
           </button>
         </main>
@@ -3689,135 +3699,139 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
 
   return (
     <div className="screen">
-      <header style={{
-        background: 'var(--green)', color: '#fff',
-        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 13px)',
-        paddingBottom: '14px', paddingLeft: '16px', paddingRight: '14px',
-        display: 'flex', alignItems: 'center', gap: 8,
-      }}>
-        <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}>
-          <ChevronIcon style={{ transform: 'rotate(180deg)' }} />
-        </button>
-        <span style={{ fontWeight: 800, fontSize: 17, flex: 1 }}>Send til afdeling</span>
-      </header>
+      {headerEl}
 
-      <main style={{ padding: '20px 16px', maxWidth: 600, margin: '0 auto', width: '100%' }}>
+      <main style={{ padding: '20px 16px 40px', maxWidth: 540, margin: '0 auto', width: '100%' }}>
 
-        {/* Afdeling (kun vis dropdown hvis formand for flere) */}
+        {/* Afdeling (dropdown kun hvis formand for flere) */}
         {afdelinger.length > 1 && (
-          <div style={{ marginBottom: 16 }}>
-            <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 6 }}>Afdeling</label>
+          <div className="form-field" style={{ marginBottom: 20 }}>
+            <label className="form-label">Afdeling</label>
             <select
+              className="form-input"
               value={afdeling}
               onChange={e => { setAfdeling(e.target.value); setPreview(null) }}
-              style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1.5px solid var(--border)', fontSize: 15, background: 'var(--bg)', color: 'var(--text)' }}
             >
               {afdelinger.map(a => <option key={a} value={a}>{a}</option>)}
             </select>
           </div>
         )}
 
-        {/* Modtagertype */}
-        <div style={{ marginBottom: 16 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 8 }}>Modtagere</label>
-          {[
-            { val: 'alle',     label: 'Alle spillere / forældre' },
-            { val: 'traenere', label: 'Kun trænere' },
-          ].map(({ val, label }) => (
-            <label key={val} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, cursor: 'pointer' }}>
-              <input
-                type="radio" name="modtagertype" value={val}
-                checked={modtagertype === val}
-                onChange={() => { setModtagertype(val); setPreview(null) }}
-              />
-              <span style={{ fontSize: 15 }}>{label}</span>
-            </label>
-          ))}
-        </div>
+        {/* Modtagere og Kanal side om side på bred skærm */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
+          {/* Modtagertype */}
+          <div style={{
+            background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 12, padding: '14px 16px',
+          }}>
+            <div className="form-label" style={{ marginBottom: 10 }}>Modtagere</div>
+            {[
+              { val: 'alle',     label: 'Alle',       desc: 'spillere/forældre' },
+              { val: 'traenere', label: 'Kun trænere', desc: '' },
+            ].map(({ val, label, desc }) => (
+              <label key={val} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 8, cursor: 'pointer' }}>
+                <input
+                  type="radio" name="modtagertype" value={val}
+                  checked={modtagertype === val}
+                  onChange={() => { setModtagertype(val); setPreview(null) }}
+                  style={{ marginTop: 2, flexShrink: 0 }}
+                />
+                <span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', display: 'block' }}>{label}</span>
+                  {desc && <span style={{ fontSize: 12, color: 'var(--text3)' }}>{desc}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
 
-        {/* Kanal */}
-        <div style={{ marginBottom: 16 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 8 }}>Kanal</label>
-          {[
-            { val: 'mail',  label: 'E-mail' },
-            { val: 'sms',   label: 'SMS' },
-            { val: 'begge', label: 'Begge' },
-          ].map(({ val, label }) => (
-            <label key={val} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, cursor: 'pointer' }}>
-              <input
-                type="radio" name="kanal" value={val}
-                checked={kanal === val}
-                onChange={() => setKanal(val)}
-              />
-              <span style={{ fontSize: 15 }}>{label}</span>
-            </label>
-          ))}
+          {/* Kanal */}
+          <div style={{
+            background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 12, padding: '14px 16px',
+          }}>
+            <div className="form-label" style={{ marginBottom: 10 }}>Kanal</div>
+            {[
+              { val: 'mail',  label: 'E-mail', emoji: '✉️' },
+              { val: 'sms',   label: 'SMS',    emoji: '💬' },
+              { val: 'begge', label: 'Begge',  emoji: '📣' },
+            ].map(({ val, label, emoji }) => (
+              <label key={val} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, cursor: 'pointer' }}>
+                <input
+                  type="radio" name="kanal" value={val}
+                  checked={kanal === val}
+                  onChange={() => setKanal(val)}
+                  style={{ flexShrink: 0 }}
+                />
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{emoji} {label}</span>
+              </label>
+            ))}
+          </div>
         </div>
 
         {/* Emne (kun ved mail) */}
         {mailKanal && (
-          <div style={{ marginBottom: 16 }}>
-            <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 6 }}>Emne</label>
+          <div className="form-field" style={{ marginBottom: 16 }}>
+            <label className="form-label">Emne</label>
             <input
+              className="form-input"
               type="text" value={emne} onChange={e => setEmne(e.target.value)}
-              placeholder="Skriv emnelinjen..."
-              style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1.5px solid var(--border)', fontSize: 15, background: 'var(--bg)', color: 'var(--text)' }}
+              placeholder="Skriv emnelinjen…"
             />
           </div>
         )}
 
         {/* Besked */}
-        <div style={{ marginBottom: 16 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 6 }}>Besked</label>
+        <div className="form-field" style={{ marginBottom: 16 }}>
+          <label className="form-label">Besked</label>
           <textarea
+            className="form-input"
             value={besked} onChange={e => setBesked(e.target.value)}
-            placeholder="Skriv din besked..."
-            rows={5}
-            style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1.5px solid var(--border)', fontSize: 15, background: 'var(--bg)', color: 'var(--text)', resize: 'vertical', fontFamily: 'inherit' }}
+            placeholder="Skriv din besked…"
+            rows={6}
+            style={{ resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.55 }}
           />
         </div>
 
         {/* Se modtagere */}
         <button
+          className="btn btn-outline"
           onClick={hentPreview}
-          disabled={previewLoading || !besked}
-          style={{
-            width: '100%', padding: '12px', borderRadius: 10, fontSize: 14, fontWeight: 700,
-            background: 'var(--bg)', border: '1.5px solid var(--border)', color: 'var(--text)',
-            cursor: previewLoading || !besked ? 'not-allowed' : 'pointer',
-            opacity: previewLoading || !besked ? 0.5 : 1, marginBottom: 8,
-          }}
+          disabled={previewLoading}
+          style={{ marginBottom: 10 }}
         >
-          {previewLoading ? 'Henter…' : 'Se modtagere'}
+          {previewLoading
+            ? <><span className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} /> Henter…</>
+            : '👁 Se modtagere'}
         </button>
 
         {preview && (
-          <div style={{ background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, fontSize: 14 }}>
-            <div style={{ fontWeight: 700, marginBottom: 6 }}>
-              {preview.antal_mail} e-mail{preview.antal_mail !== 1 ? 's' : ''} · {preview.antal_sms} SMS
+          <div style={{
+            background: preview.antal_mail > 0 || preview.antal_sms > 0 ? 'var(--green-soft)' : 'var(--surface)',
+            border: '1.5px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 14,
+          }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)', marginBottom: preview.preview?.length ? 8 : 0 }}>
+              {preview.antal_mail > 0 || preview.antal_sms > 0
+                ? <>✉️ {preview.antal_mail} e-mail{preview.antal_mail !== 1 ? 's' : ''} &nbsp;·&nbsp; 💬 {preview.antal_sms} SMS</>
+                : <span style={{ color: 'var(--text3)' }}>Ingen modtagere fundet i {afdeling}</span>
+              }
             </div>
-            {preview.preview && preview.preview.length > 0 && (
-              <ul style={{ margin: 0, padding: '0 0 0 18px', color: 'var(--text3)' }}>
+            {preview.preview?.length > 0 && (
+              <ul style={{ margin: 0, padding: '0 0 0 18px', color: 'var(--text2)', fontSize: 13 }}>
                 {preview.preview.map((p, i) => <li key={i} style={{ marginBottom: 2 }}>{p}</li>)}
                 {preview.antal_mail > 5 && (
-                  <li style={{ listStyle: 'none', marginLeft: -18, fontStyle: 'italic' }}>…og {preview.antal_mail - 5} flere</li>
+                  <li style={{ listStyle: 'none', marginLeft: -18, color: 'var(--text3)', fontStyle: 'italic' }}>
+                    …og {preview.antal_mail - 5} flere
+                  </li>
                 )}
               </ul>
             )}
           </div>
         )}
 
-        {error && (
-          <div style={{ color: '#c0392b', fontSize: 14, marginBottom: 12, padding: '10px 12px', background: '#fdf0ef', borderRadius: 8 }}>
-            {error}
-          </div>
-        )}
+        {error && <div className="error-box" style={{ marginBottom: 14 }}>{error}</div>}
 
         <button
+          className="btn btn-primary"
           onClick={() => setVisBekraeft(true)}
           disabled={sending || !besked || (mailKanal && !emne)}
-          className="btn-primary"
-          style={{ opacity: sending || !besked || (mailKanal && !emne) ? 0.5 : 1, marginTop: 4 }}
         >
           {sending ? 'Sender…' : 'Send besked'}
         </button>
@@ -3826,21 +3840,32 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
       {/* Bekræftelsesdialog */}
       {visBekraeft && (
         <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-          display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 999, padding: '0 0 env(safe-area-inset-bottom,0)',
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
+          display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+          zIndex: 999, paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}>
-          <div style={{ background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px', width: '100%', maxWidth: 480 }}>
-            <h3 style={{ fontSize: 17, fontWeight: 800, marginBottom: 10 }}>Send besked?</h3>
-            <p style={{ fontSize: 14, color: 'var(--text3)', marginBottom: 20 }}>
-              Du er ved at sende til <strong>{modtagertype === 'alle' ? 'alle' : 'trænerne'} i {afdeling}</strong> via {kanal === 'begge' ? 'e-mail og SMS' : kanal}.
-              {preview && <> ({preview.antal_mail} e-mails, {preview.antal_sms} SMS)</>}
+          <div style={{
+            background: 'var(--bg)', borderRadius: '20px 20px 0 0',
+            padding: '24px 20px 20px', width: '100%', maxWidth: 540,
+          }}>
+            <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>Send besked?</h3>
+            <p style={{ fontSize: 14, color: 'var(--text3)', lineHeight: 1.6, marginBottom: 20 }}>
+              Du er ved at sende til <strong style={{ color: 'var(--text)' }}>
+                {modtagertype === 'alle' ? 'alle spillere/forældre' : 'trænerne'} i {afdeling}
+              </strong> via {kanal === 'begge' ? 'e-mail og SMS' : kanal === 'mail' ? 'e-mail' : 'SMS'}.
+              {preview && (preview.antal_mail > 0 || preview.antal_sms > 0) && (
+                <span style={{ display: 'block', marginTop: 4 }}>
+                  {preview.antal_mail > 0 && <>{preview.antal_mail} e-mails</>}
+                  {preview.antal_mail > 0 && preview.antal_sms > 0 && ' og '}
+                  {preview.antal_sms > 0 && <>{preview.antal_sms} SMS</>}
+                </span>
+              )}
             </p>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setVisBekraeft(false)} style={{
-                flex: 1, padding: '13px', borderRadius: 12, border: '1.5px solid var(--border)',
-                background: 'var(--bg)', fontSize: 15, fontWeight: 700, cursor: 'pointer', color: 'var(--text)',
-              }}>Annuller</button>
-              <button onClick={send} className="btn-primary" style={{ flex: 1 }}>
+              <button className="btn btn-outline" onClick={() => setVisBekraeft(false)} style={{ flex: 1 }}>
+                Annuller
+              </button>
+              <button className="btn btn-primary" onClick={send} style={{ flex: 1 }}>
                 Bekræft og send
               </button>
             </div>

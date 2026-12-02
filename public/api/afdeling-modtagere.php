@@ -103,6 +103,10 @@ function hent_afdeling_modtagere(string $afdeling, string $modtagertype, string 
     $members = [];
     $seen    = [];
     $field   = $modtagertype === 'traenere' ? 'lederHolds' : 'holdIds';
+    // lederHolds gemmer int (conventus_id som integerValue), holdIds gemmer strings
+    $toFsVal = $field === 'lederHolds'
+        ? fn($id) => ['integerValue' => (string)(int)$id]
+        : fn($id) => ['stringValue'  => (string)$id];
 
     foreach (array_chunk($holdIds, 10) as $batch) {
         $rows = fs_run_query($projectId, $fsToken, ['structuredQuery' => [
@@ -110,7 +114,7 @@ function hent_afdeling_modtagere(string $afdeling, string $modtagertype, string 
             'where' => ['fieldFilter' => [
                 'field' => ['fieldPath' => $field],
                 'op'    => 'ARRAY_CONTAINS_ANY',
-                'value' => ['arrayValue' => ['values' => array_map(fn($id) => ['stringValue' => (string)$id], $batch)]],
+                'value' => ['arrayValue' => ['values' => array_map($toFsVal, $batch)]],
             ]],
         ]]);
         foreach ($rows as $row) {
@@ -145,7 +149,8 @@ function find_afdeling_doc(string $navn, string $projectId, string $fsToken): ?a
     foreach ($rows as $row) {
         if (!isset($row['document']['fields'])) continue;
         $f = $row['document']['fields'];
-        return ['id' => $f['id']['stringValue'] ?? ''];
+        // id gemmes som integerValue fordi PHP konverterer numeriske array-nøgler til int
+        return ['id' => $f['id']['integerValue'] ?? $f['id']['stringValue'] ?? ''];
     }
     return null;
 }
@@ -156,7 +161,8 @@ function find_hold_ids_for_afdeling(string $conventusAfdId, string $projectId, s
         'where' => ['fieldFilter' => [
             'field' => ['fieldPath' => 'afdeling_id'],
             'op'    => 'EQUAL',
-            'value' => ['stringValue' => $conventusAfdId],
+            // afdeling_id gemmes som integerValue (PHP numeric key → int via to_fs)
+            'value' => ['integerValue' => (string)(int)$conventusAfdId],
         ]],
     ]]);
     $ids = [];
