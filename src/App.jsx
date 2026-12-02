@@ -379,12 +379,14 @@ const FEATURE_CARDS = [
 ]
 
 function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
-  const [refreshing,    setRefreshing]   = useState(false)
-  const [selectedHold,  setSelectedHold] = useState(null)
-  const [showSupport,   setShowSupport]  = useState(false)
-  const [showFeatures,  setShowFeatures] = useState(false)
-  const [showUdlaeg,    setShowUdlaeg]   = useState(false)
-  const [udlaegBadge,   setUdlaegBadge]  = useState(0)
+  const [refreshing,         setRefreshing]        = useState(false)
+  const [selectedHold,       setSelectedHold]      = useState(null)
+  const [showSupport,        setShowSupport]       = useState(false)
+  const [showFeatures,       setShowFeatures]      = useState(false)
+  const [showUdlaeg,         setShowUdlaeg]        = useState(false)
+  const [showAfdeling,       setShowAfdeling]      = useState(false)
+  const [udlaegBadge,        setUdlaegBadge]       = useState(0)
+  const [afdelingsformandFor, setAfdelingsformandFor] = useState([])
 
   useEffect(() => {
     user.getIdToken().then(idToken =>
@@ -392,7 +394,10 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
         method: 'POST',
         headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
-      }).then(r => r.json()).then(d => { if (d.afventer) setUdlaegBadge(d.afventer) }).catch(() => {})
+      }).then(r => r.json()).then(d => {
+        if (d.afventer) setUdlaegBadge(d.afventer)
+        if (Array.isArray(d.formandFor) && d.formandFor.length > 0) setAfdelingsformandFor(d.formandFor)
+      }).catch(() => {})
     )
   }, [])
 
@@ -412,6 +417,10 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
 
   if (showUdlaeg) {
     return <UdlaegScreen user={user} onBack={() => setShowUdlaeg(false)} />
+  }
+
+  if (showAfdeling) {
+    return <AfdelingsUdsendelse user={user} afdelinger={afdelingsformandFor} onBack={() => setShowAfdeling(false)} />
   }
 
   return (
@@ -511,6 +520,24 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
             <ChevronIcon />
           </button>
         </div>
+
+        {/* Afdeling (kun synlig for afdelingsformænd) */}
+        {afdelingsformandFor.length > 0 && (
+          <div style={{ marginTop: 8 }}>
+            <button onClick={() => setShowAfdeling(true)} style={{
+              display: 'flex', alignItems: 'center', gap: 12,
+              width: '100%', background: 'var(--bg)', border: '1.5px solid var(--border)',
+              borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
+            }}>
+              <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>📢</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Afdeling</div>
+                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Send besked til alle i din afdeling</div>
+              </div>
+              <ChevronIcon />
+            </button>
+          </div>
+        )}
 
         {/* Support */}
         <div style={{ marginTop: 8, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
@@ -3568,6 +3595,259 @@ function UdlaegGodkendScreen({ user, udlaeg, onBack, onDone }) {
       </div>
     )}
     </>
+  )
+}
+
+// ── AfdelingsUdsendelse ───────────────────────────────────────────────────────
+
+function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
+  const [afdeling,       setAfdeling]      = useState(afdelinger[0] || '')
+  const [modtagertype,   setModtagertype]  = useState('alle')
+  const [kanal,          setKanal]         = useState('mail')
+  const [emne,           setEmne]          = useState('')
+  const [besked,         setBesked]        = useState('')
+  const [preview,        setPreview]       = useState(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [sending,        setSending]       = useState(false)
+  const [result,         setResult]        = useState(null)
+  const [error,          setError]         = useState('')
+  const [visBekraeft,    setVisBekraeft]   = useState(false)
+
+  async function hentPreview() {
+    setPreviewLoading(true)
+    setError('')
+    setPreview(null)
+    try {
+      const idToken = await user.getIdToken()
+      const r = await fetch('/api/afdeling-modtagere.php', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ afdeling, modtagertype }),
+      })
+      const d = await r.json()
+      if (!r.ok) { setError(d.error || 'Fejl ved hentning af modtagere'); return }
+      setPreview(d)
+    } catch {
+      setError('Netværksfejl — prøv igen')
+    } finally {
+      setPreviewLoading(false)
+    }
+  }
+
+  async function send() {
+    setSending(true)
+    setError('')
+    setVisBekraeft(false)
+    try {
+      const idToken = await user.getIdToken()
+      const r = await fetch('/api/afdeling-send.php', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ afdeling, modtagertype, kanal, emne, besked }),
+      })
+      const d = await r.json()
+      if (!r.ok) { setError(d.error || 'Fejl ved udsendelse'); return }
+      setResult(d)
+    } catch {
+      setError('Netværksfejl — prøv igen')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const mailKanal = kanal === 'mail' || kanal === 'begge'
+
+  if (result) {
+    return (
+      <div className="screen">
+        <header style={{
+          background: 'var(--green)', color: '#fff',
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 13px)',
+          paddingBottom: '14px', paddingLeft: '16px', paddingRight: '14px',
+          display: 'flex', alignItems: 'center', gap: 8,
+        }}>
+          <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}>
+            <ChevronIcon style={{ transform: 'rotate(180deg)' }} />
+          </button>
+          <span style={{ fontWeight: 800, fontSize: 17, flex: 1 }}>Afdeling</span>
+        </header>
+        <main style={{ padding: '32px 16px', maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
+          <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>Besked sendt</h2>
+          <p style={{ color: 'var(--text3)', fontSize: 15, marginBottom: 24 }}>
+            {result.sendt_mail > 0 && <>{result.sendt_mail} e-mail{result.sendt_mail !== 1 ? 's' : ''}<br /></>}
+            {result.sendt_sms > 0 && <>{result.sendt_sms} SMS<br /></>}
+            {result.fejlet > 0 && <span style={{ color: '#c0392b' }}>{result.fejlet} fejlede</span>}
+          </p>
+          <button onClick={onBack} className="btn-primary" style={{ maxWidth: 240, margin: '0 auto', display: 'block' }}>
+            Tilbage til oversigt
+          </button>
+        </main>
+      </div>
+    )
+  }
+
+  return (
+    <div className="screen">
+      <header style={{
+        background: 'var(--green)', color: '#fff',
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 13px)',
+        paddingBottom: '14px', paddingLeft: '16px', paddingRight: '14px',
+        display: 'flex', alignItems: 'center', gap: 8,
+      }}>
+        <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}>
+          <ChevronIcon style={{ transform: 'rotate(180deg)' }} />
+        </button>
+        <span style={{ fontWeight: 800, fontSize: 17, flex: 1 }}>Send til afdeling</span>
+      </header>
+
+      <main style={{ padding: '20px 16px', maxWidth: 600, margin: '0 auto', width: '100%' }}>
+
+        {/* Afdeling (kun vis dropdown hvis formand for flere) */}
+        {afdelinger.length > 1 && (
+          <div style={{ marginBottom: 16 }}>
+            <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 6 }}>Afdeling</label>
+            <select
+              value={afdeling}
+              onChange={e => { setAfdeling(e.target.value); setPreview(null) }}
+              style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1.5px solid var(--border)', fontSize: 15, background: 'var(--bg)', color: 'var(--text)' }}
+            >
+              {afdelinger.map(a => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </div>
+        )}
+
+        {/* Modtagertype */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 8 }}>Modtagere</label>
+          {[
+            { val: 'alle',     label: 'Alle spillere / forældre' },
+            { val: 'traenere', label: 'Kun trænere' },
+          ].map(({ val, label }) => (
+            <label key={val} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, cursor: 'pointer' }}>
+              <input
+                type="radio" name="modtagertype" value={val}
+                checked={modtagertype === val}
+                onChange={() => { setModtagertype(val); setPreview(null) }}
+              />
+              <span style={{ fontSize: 15 }}>{label}</span>
+            </label>
+          ))}
+        </div>
+
+        {/* Kanal */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 8 }}>Kanal</label>
+          {[
+            { val: 'mail',  label: 'E-mail' },
+            { val: 'sms',   label: 'SMS' },
+            { val: 'begge', label: 'Begge' },
+          ].map(({ val, label }) => (
+            <label key={val} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, cursor: 'pointer' }}>
+              <input
+                type="radio" name="kanal" value={val}
+                checked={kanal === val}
+                onChange={() => setKanal(val)}
+              />
+              <span style={{ fontSize: 15 }}>{label}</span>
+            </label>
+          ))}
+        </div>
+
+        {/* Emne (kun ved mail) */}
+        {mailKanal && (
+          <div style={{ marginBottom: 16 }}>
+            <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 6 }}>Emne</label>
+            <input
+              type="text" value={emne} onChange={e => setEmne(e.target.value)}
+              placeholder="Skriv emnelinjen..."
+              style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1.5px solid var(--border)', fontSize: 15, background: 'var(--bg)', color: 'var(--text)' }}
+            />
+          </div>
+        )}
+
+        {/* Besked */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 6 }}>Besked</label>
+          <textarea
+            value={besked} onChange={e => setBesked(e.target.value)}
+            placeholder="Skriv din besked..."
+            rows={5}
+            style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1.5px solid var(--border)', fontSize: 15, background: 'var(--bg)', color: 'var(--text)', resize: 'vertical', fontFamily: 'inherit' }}
+          />
+        </div>
+
+        {/* Se modtagere */}
+        <button
+          onClick={hentPreview}
+          disabled={previewLoading || !besked}
+          style={{
+            width: '100%', padding: '12px', borderRadius: 10, fontSize: 14, fontWeight: 700,
+            background: 'var(--bg)', border: '1.5px solid var(--border)', color: 'var(--text)',
+            cursor: previewLoading || !besked ? 'not-allowed' : 'pointer',
+            opacity: previewLoading || !besked ? 0.5 : 1, marginBottom: 8,
+          }}
+        >
+          {previewLoading ? 'Henter…' : 'Se modtagere'}
+        </button>
+
+        {preview && (
+          <div style={{ background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, fontSize: 14 }}>
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>
+              {preview.antal_mail} e-mail{preview.antal_mail !== 1 ? 's' : ''} · {preview.antal_sms} SMS
+            </div>
+            {preview.preview && preview.preview.length > 0 && (
+              <ul style={{ margin: 0, padding: '0 0 0 18px', color: 'var(--text3)' }}>
+                {preview.preview.map((p, i) => <li key={i} style={{ marginBottom: 2 }}>{p}</li>)}
+                {preview.antal_mail > 5 && (
+                  <li style={{ listStyle: 'none', marginLeft: -18, fontStyle: 'italic' }}>…og {preview.antal_mail - 5} flere</li>
+                )}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {error && (
+          <div style={{ color: '#c0392b', fontSize: 14, marginBottom: 12, padding: '10px 12px', background: '#fdf0ef', borderRadius: 8 }}>
+            {error}
+          </div>
+        )}
+
+        <button
+          onClick={() => setVisBekraeft(true)}
+          disabled={sending || !besked || (mailKanal && !emne)}
+          className="btn-primary"
+          style={{ opacity: sending || !besked || (mailKanal && !emne) ? 0.5 : 1, marginTop: 4 }}
+        >
+          {sending ? 'Sender…' : 'Send besked'}
+        </button>
+      </main>
+
+      {/* Bekræftelsesdialog */}
+      {visBekraeft && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
+          display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 999, padding: '0 0 env(safe-area-inset-bottom,0)',
+        }}>
+          <div style={{ background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px', width: '100%', maxWidth: 480 }}>
+            <h3 style={{ fontSize: 17, fontWeight: 800, marginBottom: 10 }}>Send besked?</h3>
+            <p style={{ fontSize: 14, color: 'var(--text3)', marginBottom: 20 }}>
+              Du er ved at sende til <strong>{modtagertype === 'alle' ? 'alle' : 'trænerne'} i {afdeling}</strong> via {kanal === 'begge' ? 'e-mail og SMS' : kanal}.
+              {preview && <> ({preview.antal_mail} e-mails, {preview.antal_sms} SMS)</>}
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => setVisBekraeft(false)} style={{
+                flex: 1, padding: '13px', borderRadius: 12, border: '1.5px solid var(--border)',
+                background: 'var(--bg)', fontSize: 15, fontWeight: 700, cursor: 'pointer', color: 'var(--text)',
+              }}>Annuller</button>
+              <button onClick={send} className="btn-primary" style={{ flex: 1 }}>
+                Bekræft og send
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 

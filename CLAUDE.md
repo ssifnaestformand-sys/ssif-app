@@ -15,7 +15,7 @@ Den gamle app er bevaret i git-tagget `v1-gammel-app` som reference.
 
 ## Faste principper
 - Alle Conventus-kald går server-side via PHP i `public/api/`. Ingen nøgler i klienten.
-- Telefonnumre gemmes aldrig – de hentes live fra Conventus ved udsendelse.
+- Telefonnumre synkroniseres fra Conventus og gemmes i `members`-samlingen i Firestore. De slettes af cleanup-scriptet (3 måneder). De hentes IKKE live ved udsendelse – brug `mobil`-feltet fra `members`.
 - Hemmeligheder kommer kun fra GitHub Secrets → `.htaccess` SetEnv. Aldrig hardcodet.
 - Alle PHP-endpoints kræver Firebase ID-token med fuld signaturverifikation – undtagen svarsiden for forældre, som kun må registrere svar for sit eget link.
 - Svarlinks er lange, tilfældige og udløber efter begivenheden. Et svar registreres kun ved et aktivt tryk, aldrig ved at linket blot åbnes (mailscannere).

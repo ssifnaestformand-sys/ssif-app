@@ -139,13 +139,16 @@ if ($reqAfdeling !== '' && !empty($kontoplan) && isset($afdelingerRaw[$reqAfdeli
     }
 }
 
+// ── Beregn formand-info (bruges til badge OG til afdeling-udsendelse) ─────────
+$formandAfdelinger = [];
+foreach ($afdelingerRaw as $afdId => $afd) {
+    if (in_array(strtolower($afd['formand_email'] ?? ''), $allEmails, true)) $formandAfdelinger[] = $afdId;
+}
+$erHB = !empty($allEmails) && in_array(strtolower($config['hb_formand_email']['stringValue'] ?? ''), $allEmails, true);
+
 // ── Antal afventende godkendelser (formand-view) ──────────────────────────────
 $afventer = 0;
 if ($erFormand && !empty($allEmails)) {
-    $formandAfdelinger = [];
-    foreach ($afdelingerRaw as $afdId => $afd) {
-        if (in_array(strtolower($afd['formand_email'] ?? ''), $allEmails, true)) $formandAfdelinger[] = $afdId;
-    }
     $erHB = in_array(strtolower($config['hb_formand_email']['stringValue'] ?? ''), $allEmails, true);
 
     foreach ($formandAfdelinger as $afdNavn) {
@@ -170,10 +173,16 @@ if ($erFormand && !empty($allEmails)) {
     }
 }
 
+// HB-formanden er formand for alle afdelinger
+$alleAfdelingNavne = array_keys($afdelingerRaw);
+$formandForResponse = $erHB ? $alleAfdelingNavne : $formandAfdelinger;
+
 echo json_encode([
     'afdelinger'            => $afdelingerListe,
     'kontoplan'             => $kontoplan,
     'afventer'              => $afventer,
     'erFormand'             => $erFormand,
+    'erHbFormand'           => $erHB,
+    'formandFor'            => array_values($formandForResponse),
     'godkendelsesgraense'   => $godkGraense,
 ], JSON_UNESCAPED_UNICODE);
