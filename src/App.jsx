@@ -3895,11 +3895,11 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
               Du er ved at sende til <strong style={{ color: 'var(--text)' }}>
                 {modtagertype === 'alle' ? 'alle spillere/forældre' : 'trænerne'} i {afdeling}
               </strong> via {kanal === 'begge' ? 'e-mail og SMS' : kanal === 'mail' ? 'e-mail' : 'SMS'}.
-              {preview && (preview.antal_mail > 0 || preview.antal_sms > 0) && (
+              {preview && (
                 <span style={{ display: 'block', marginTop: 4 }}>
-                  {preview.antal_mail > 0 && <>{preview.antal_mail} e-mails</>}
-                  {preview.antal_mail > 0 && preview.antal_sms > 0 && ' og '}
-                  {preview.antal_sms > 0 && <>{preview.antal_sms} SMS</>}
+                  {mailKanal && preview.antal_mail > 0 && <>{preview.antal_mail} e-mail{preview.antal_mail !== 1 ? 's' : ''}</>}
+                  {mailKanal && smsKanal && preview.antal_mail > 0 && preview.antal_sms > 0 && ' og '}
+                  {smsKanal  && preview.antal_sms > 0  && <>{preview.antal_sms} SMS</>}
                 </span>
               )}
             </p>
