@@ -3340,7 +3340,14 @@ function UdlaegFormScreen({ user, onBack, onSaved }) {
             <label className="form-label">REG-NR</label>
             <input className="form-input" type="text" inputMode="numeric" maxLength={4}
               placeholder="1234"
-              value={regNr} onChange={e => setRegNr(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+              value={regNr}
+              onChange={e => setRegNr(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onBlur={e => { if (e.target.value && e.target.value.length < 4) e.target.setCustomValidity('REG-NR skal være præcis 4 cifre'); else e.target.setCustomValidity('') }}
+              style={regNr.length > 0 && regNr.length < 4 ? { borderColor: 'var(--red)' } : {}}
+            />
+            {regNr.length > 0 && regNr.length < 4 && (
+              <span style={{ fontSize: 12, color: 'var(--red)' }}>REG-NR skal være præcis 4 cifre</span>
+            )}
           </div>
           <div className="form-field">
             <label className="form-label">KONTO-NR</label>
