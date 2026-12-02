@@ -7979,6 +7979,7 @@ function UdlaegKonfig({ authUser }) {
   const [kontoFilter,     setKontoFilter]     = useState('')
   const [econMode,        setEconMode]        = useState('kladde')
   const [econCreditorNr,  setEconCreditorNr]  = useState('')
+  const [lastVoucherNr,   setLastVoucherNr]   = useState('')
   const [journals,        setJournals]        = useState([]) // [{nr, navn}] fra e-conomic
   const [journalsLoading, setJournalsLoading] = useState(false)
   const [journalsError,   setJournalsError]   = useState('')
@@ -8016,6 +8017,7 @@ function UdlaegKonfig({ authUser }) {
       setContraKonto(String(d.economic_contra_account || ''))
       setEconMode(d.economic_mode || 'kladde')
       setEconCreditorNr(String(d.economic_creditor_nr || ''))
+      setLastVoucherNr(String(d.economic_last_voucher_nr || ''))
       try {
         const afd = JSON.parse(d.afdelinger || '{}')
         setAfdelinger(Object.entries(afd).map(([navn, v]) => ({
@@ -8086,6 +8088,7 @@ function UdlaegKonfig({ authUser }) {
           economic_contra_account: parseInt(contraKonto) || 0,
           economic_mode:           econMode,
           economic_creditor_nr:    parseInt(econCreditorNr) || 0,
+          economic_last_voucher_nr: parseInt(lastVoucherNr) || 0,
           afdelinger:              afdelingerObj,
         }),
       })
@@ -8142,6 +8145,23 @@ function UdlaegKonfig({ authUser }) {
         )}
         {econMode === 'leverandorfaktura' && (
           <LabelInput label="e-conomic kreditornummer (f.eks. 1111)" value={econCreditorNr} onChange={setEconCreditorNr} type="number" placeholder="1111" />
+        )}
+        {econMode === 'leverandorfaktura' && (
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 4 }}>
+              e-conomic sidst brugte bilagsnummer (skal være ≥ 800000)
+            </label>
+            <input type="number" value={lastVoucherNr} onChange={e => setLastVoucherNr(e.target.value)} placeholder="800006"
+              style={{ width: '100%', border: `1.5px solid ${(!lastVoucherNr || parseInt(lastVoucherNr) < 800000) ? '#dc2626' : 'var(--border)'}`, borderRadius: 8, padding: '8px 10px', fontSize: 14, boxSizing: 'border-box' }} />
+            {(!lastVoucherNr || parseInt(lastVoucherNr) < 800000) && (
+              <p style={{ fontSize: 12, color: '#dc2626', marginTop: 4, fontWeight: 600 }}>
+                Tælleren mangler eller er for lav — sæt den til det sidst brugte bilagsnummer i e-conomic (mindst 800000).
+              </p>
+            )}
+            <p style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>
+              Det næste bilag får nummeret herover + 1. Ændr kun hvis tælleren er gået i stykker.
+            </p>
+          </div>
         )}
         {econMode === 'leverandorfaktura' && (
           <div>

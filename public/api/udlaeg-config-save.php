@@ -48,7 +48,8 @@ $journalNr       = (int)($raw['economic_journal_nr']    ?? 0);
 $contraAccount   = (int)($raw['economic_contra_account']?? 0);
 $econMode        = in_array($raw['economic_mode'] ?? '', ['kladde', 'leverandorfaktura'])
                      ? $raw['economic_mode'] : 'kladde';
-$econCreditorNr  = (int)($raw['economic_creditor_nr']   ?? 0);
+$econCreditorNr  = (int)($raw['economic_creditor_nr']        ?? 0);
+$lastVoucherNr   = (int)($raw['economic_last_voucher_nr']    ?? 0);
 $afdelinger      = $raw['afdelinger'] ?? [];
 
 if (!is_array($afdelinger)) $afdelinger = [];
@@ -60,11 +61,14 @@ $fields = [
     'economic_mode'           => ['stringValue'  => $econMode],
     'afdelinger'              => ['stringValue'  => json_encode($afdelinger, JSON_UNESCAPED_UNICODE)],
 ];
-if ($journalNr)      $fields['economic_journal_nr']     = ['integerValue' => (string)$journalNr];
-if ($contraAccount)  $fields['economic_contra_account'] = ['integerValue' => (string)$contraAccount];
-if ($econCreditorNr) $fields['economic_creditor_nr']    = ['integerValue' => (string)$econCreditorNr];
+if ($journalNr)                  $fields['economic_journal_nr']      = ['integerValue' => (string)$journalNr];
+if ($contraAccount)              $fields['economic_contra_account']  = ['integerValue' => (string)$contraAccount];
+if ($econCreditorNr)             $fields['economic_creditor_nr']     = ['integerValue' => (string)$econCreditorNr];
+if ($lastVoucherNr >= 800000)    $fields['economic_last_voucher_nr'] = ['integerValue' => (string)$lastVoucherNr];
 
-$resp = @file_get_contents("{$base}/settings/udlaeg_config", false, stream_context_create(['http' => [
+// updateMask sikrer at felter vi IKKE sender (fx economic_last_voucher_nr) bevares.
+$mask = implode('&', array_map(fn($k) => 'updateMask.fieldPaths=' . urlencode($k), array_keys($fields)));
+$resp = @file_get_contents("{$base}/settings/udlaeg_config?{$mask}", false, stream_context_create(['http' => [
     'method'        => 'PATCH',
     'header'        => "Authorization: Bearer {$fsToken}\r\nContent-Type: application/json\r\n",
     'content'       => json_encode(['fields' => $fields]),
