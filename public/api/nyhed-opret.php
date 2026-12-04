@@ -20,7 +20,7 @@ set_cors_headers();
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST')    { http_response_code(405); echo json_encode(['error' => 'Kun POST']); exit; }
 
-const WP_BASE = 'https://sejssvejbaek-if.dk/wp-json/wp/v2';
+$WP_BASE = rtrim(getenv('WP_BASE_URL') ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
 
 // idraet-taksonomi-IDs fra sejssvejbaek-if.dk (hentet 2026-12-04)
 const WP_IDRAET = [
@@ -120,7 +120,7 @@ if (!empty($_FILES['billede']) && $_FILES['billede']['error'] === UPLOAD_ERR_OK)
     $safeNavn   = preg_replace('/[^a-zA-Z0-9._-]/', '_', $origName);
     $bildehData = file_get_contents($file['tmp_name']);
 
-    $mediaRaw = @file_get_contents(WP_BASE . '/media', false, stream_context_create(['http' => [
+    $mediaRaw = @file_get_contents($WP_BASE . '/media', false, stream_context_create(['http' => [
         'method'        => 'POST',
         'header'        => "Authorization: {$wpAuth}\r\n"
                          . "Content-Disposition: attachment; filename=\"{$safeNavn}\"\r\n"
@@ -150,7 +150,7 @@ if ($mediaId)  $wpPayload['featured_media'] = $mediaId;
 if ($termId)   $wpPayload['idraet']          = [$termId];
 
 // ── Opret WP post ─────────────────────────────────────────────────────────────
-$wpRaw = @file_get_contents(WP_BASE . '/posts', false, stream_context_create(['http' => [
+$wpRaw = @file_get_contents($WP_BASE . '/posts', false, stream_context_create(['http' => [
     'method'        => 'POST',
     'header'        => "Authorization: {$wpAuth}\r\nContent-Type: application/json\r\n",
     'content'       => json_encode($wpPayload, JSON_UNESCAPED_UNICODE),

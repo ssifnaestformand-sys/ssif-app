@@ -16,7 +16,7 @@ set_cors_headers();
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST')    { http_response_code(405); echo json_encode(['error' => 'Kun POST']); exit; }
 
-const WP_BASE_SLET = 'https://sejssvejbaek-if.dk/wp-json/wp/v2';
+$WP_BASE = rtrim(getenv('WP_BASE_URL') ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
 
 $auth      = trainer_auth();
 $uid       = $auth['uid'];
@@ -58,7 +58,7 @@ if (!$wpUser || !$wpPass) {
 }
 $wpAuth = 'Basic ' . base64_encode("{$wpUser}:{$wpPass}");
 
-$wpRaw = @file_get_contents(WP_BASE_SLET . "/posts/{$wpPostId}?force=true", false, stream_context_create(['http' => [
+$wpRaw = @file_get_contents($WP_BASE . "/posts/{$wpPostId}?force=true", false, stream_context_create(['http' => [
     'method'        => 'DELETE',
     'header'        => "Authorization: {$wpAuth}\r\n",
     'timeout'       => 20,

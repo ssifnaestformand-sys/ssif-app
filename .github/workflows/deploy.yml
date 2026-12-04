@@ -46,6 +46,7 @@ jobs:
           sed -i "s|ECONOMIC_AGREEMENT_GRANT_TOKEN_PLACEHOLDER|${{ secrets.ECONOMIC_AGREEMENT_GRANT_TOKEN }}|g" dist/api/.htaccess
           sed -i "s|WP_USERNAME_PLACEHOLDER|${{ secrets.WP_USERNAME }}|g"               dist/api/.htaccess
           sed -i "s|WP_APPLICATION_PASSWORD_PLACEHOLDER|${{ secrets.WP_APPLICATION_PASSWORD }}|g" dist/api/.htaccess
+          sed -i "s|WP_BASE_URL_PLACEHOLDER|${{ secrets.WP_BASE_URL }}|g"             dist/api/.htaccess
           sed -i "s|CONVENTUS_KEY_PLACEHOLDER|${{ secrets.CONVENTUS_KEY }}|g"   dist/.htaccess
         env:
           CONVENTUS_KEY:                ${{ secrets.CONVENTUS_KEY }}
@@ -56,6 +57,7 @@ jobs:
           ECONOMIC_AGREEMENT_GRANT_TOKEN: ${{ secrets.ECONOMIC_AGREEMENT_GRANT_TOKEN }}
           WP_USERNAME:                  ${{ secrets.WP_USERNAME }}
           WP_APPLICATION_PASSWORD:      ${{ secrets.WP_APPLICATION_PASSWORD }}
+          WP_BASE_URL:                  ${{ secrets.WP_BASE_URL }}
 
       - name: Deploy via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.4

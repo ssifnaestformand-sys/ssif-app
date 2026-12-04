@@ -19,7 +19,8 @@ $wpPass = getenv('WP_APPLICATION_PASSWORD') ?: '(tom)';
 $wpAuth = 'Basic ' . base64_encode("{$wpUser}:{$wpPass}");
 
 // Test 1: hent den autentificerede WP-bruger
-$raw = @file_get_contents('https://sejssvejbaek-if.dk/wp-json/wp/v2/users/me', false, stream_context_create(['http' => [
+$wpBase = rtrim(getenv('WP_BASE_URL') ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
+$raw = @file_get_contents($wpBase . '/users/me', false, stream_context_create(['http' => [
     'method'        => 'GET',
     'header'        => "Authorization: {$wpAuth}\r\n",
     'timeout'       => 15,
