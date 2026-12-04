@@ -3173,7 +3173,8 @@ function UsersPage({ authUser, userDoc }) {
     const [type, setType]           = useState((user.isAdmin === true || user.role === 'admin') ? 'superadmin' : 'custom')
     const [perms, setPerms]         = useState(user.permissions ?? BACKOFFICE_PAGES.map(p => p.id))
     const [holdsSel, setHoldsSel]   = useState((user.holds ?? []).map(String))
-    const [supportNotify, setSupportNotify] = useState(user.supportNotify === true)
+    const [supportNotify, setSupportNotify]   = useState(user.supportNotify === true)
+    const [nyhedBlokeret, setNyhedBlokeret]   = useState(user.nyhedBlokeret === true)
     const [busy, setBusy]           = useState(false)
 
     function togglePerm(id) {
@@ -3194,8 +3195,8 @@ function UsersPage({ authUser, userDoc }) {
       setBusy(true)
       try {
         const updates = type === 'superadmin'
-          ? { role: 'admin', isAdmin: true, permissions: null, holds: holdsSel, supportNotify }
-          : { role: 'trainer', isAdmin: false, permissions: perms, holds: holdsSel, supportNotify }
+          ? { role: 'admin', isAdmin: true, permissions: null, holds: holdsSel, supportNotify, nyhedBlokeret }
+          : { role: 'trainer', isAdmin: false, permissions: perms, holds: holdsSel, supportNotify, nyhedBlokeret }
         await updateDoc(doc(db, 'users', user.id), updates)
         setAllUsers(us => us.map(u => u.id === user.id ? { ...u, ...updates } : u))
         setExpanded(null)
@@ -3279,6 +3280,15 @@ function UsersPage({ authUser, userDoc }) {
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
             <input type="checkbox" checked={supportNotify} onChange={e => setSupportNotify(e.target.checked)} />
             Send email ved ny supporthenvendelse fra træner-appen
+          </label>
+        </div>
+
+        {/* Nyheder */}
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text2)', letterSpacing: '.5px', marginBottom: 8 }}>Nyheder på hjemmesiden</div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+            <input type="checkbox" checked={nyhedBlokeret} onChange={e => setNyhedBlokeret(e.target.checked)} />
+            Blokér denne bruger fra at oprette nyheder
           </label>
         </div>
 

@@ -385,6 +385,7 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
   const [showFeatures,       setShowFeatures]      = useState(false)
   const [showUdlaeg,         setShowUdlaeg]        = useState(false)
   const [showAfdeling,       setShowAfdeling]      = useState(false)
+  const [showNyheder,        setShowNyheder]       = useState(false)
   const [udlaegBadge,        setUdlaegBadge]       = useState(0)
   const [afdelingsformandFor, setAfdelingsformandFor] = useState([])
 
@@ -421,6 +422,10 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
 
   if (showAfdeling) {
     return <AfdelingsUdsendelse user={user} afdelinger={afdelingsformandFor} onBack={() => setShowAfdeling(false)} />
+  }
+
+  if (showNyheder) {
+    return <NyhedScreen user={user} holds={holds} onBack={() => setShowNyheder(false)} />
   }
 
   return (
@@ -538,6 +543,22 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
             </button>
           </div>
         )}
+
+        {/* Nyheder til hjemmesiden */}
+        <div style={{ marginTop: 8 }}>
+          <button onClick={() => setShowNyheder(true)} style={{
+            display: 'flex', alignItems: 'center', gap: 12,
+            width: '100%', background: 'var(--bg)', border: '1.5px solid var(--border)',
+            borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
+          }}>
+            <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>📰</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Nyheder</div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Publicér nyheder på hjemmesiden</div>
+            </div>
+            <ChevronIcon />
+          </button>
+        </div>
 
         {/* Support */}
         <div style={{ marginTop: 8, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
@@ -3643,6 +3664,355 @@ function UdlaegGodkendScreen({ user, udlaeg, onBack, onDone }) {
       </div>
     )}
     </>
+  )
+}
+
+// ── NyhedScreen ───────────────────────────────────────────────────────────────
+
+function NyhedScreen({ user, holds, onBack }) {
+  const afdelinger = [...new Set(holds.map(h => h.afdeling).filter(Boolean))]
+
+  const [visOpret,    setVisOpret]    = useState(false)
+  const [minePoster,  setMinePoster]  = useState([])
+  const [loading,     setLoading]     = useState(true)
+  const [busy,        setBusy]        = useState(false)
+  const [fejl,        setFejl]        = useState('')
+  const [succes,      setSucces]      = useState(null) // { wpUrl, title }
+  const [sletId,      setSletId]      = useState(null)
+  const [editPost,    setEditPost]    = useState(null) // { fsId, wpPostId, title, tekst }
+
+  // Form-state
+  const [title,     setTitle]     = useState('')
+  const [tekst,     setTekst]     = useState('')
+  const [afdeling,  setAfdeling]  = useState(afdelinger[0] || '')
+  const [billede,   setBillede]   = useState(null) // File
+  const [consent,   setConsent]   = useState(false)
+
+  useEffect(() => { hentMine() }, [])
+
+  async function hentMine() {
+    setLoading(true)
+    try {
+      const token = await user.getIdToken()
+      const r = await fetch('/api/nyhed-mine.php', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const d = await r.json()
+      if (d.ok) setMinePoster(d.nyheder || [])
+    } catch {}
+    setLoading(false)
+  }
+
+  function startOpret() {
+    setEditPost(null)
+    setTitle(''); setTekst(''); setAfdeling(afdelinger[0] || '')
+    setBillede(null); setConsent(false)
+    setFejl(''); setSucces(null)
+    setVisOpret(true)
+  }
+
+  function startRediger(post) {
+    setEditPost(post)
+    setTitle(post.title)
+    setTekst('')
+    setAfdeling(post.afdeling)
+    setBillede(null); setConsent(false)
+    setFejl(''); setSucces(null)
+    setVisOpret(true)
+  }
+
+  async function skalerBillede(file, maxPx = 2000) {
+    return new Promise(resolve => {
+      const img = new Image()
+      img.onload = () => {
+        const scale = Math.min(1, maxPx / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width  = Math.round(img.width  * scale)
+        canvas.height = Math.round(img.height * scale)
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+        canvas.toBlob(blob => resolve(blob), 'image/jpeg', 0.85)
+      }
+      img.src = URL.createObjectURL(file)
+    })
+  }
+
+  async function handleIndsend(e) {
+    e.preventDefault()
+    if (billede && !consent) { setFejl('Du skal bekræfte fotosamtykke'); return }
+    setBusy(true); setFejl('')
+    try {
+      const token = await user.getIdToken()
+      if (editPost) {
+        // Redigér eksisterende
+        const r = await fetch('/api/nyhed-rediger.php', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fsId: editPost.fsId, title, tekst: tekst || title }),
+        })
+        const d = await r.json()
+        if (!r.ok || d.error) throw new Error(d.error || 'Fejl')
+        setVisOpret(false)
+        hentMine()
+      } else {
+        // Opret ny
+        const fd = new FormData()
+        fd.append('title', title)
+        fd.append('tekst', tekst)
+        fd.append('afdeling', afdeling)
+        if (billede) {
+          const skaleret = await skalerBillede(billede)
+          fd.append('billede', skaleret, 'nyhed.jpg')
+        }
+        const r = await fetch('/api/nyhed-opret.php', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: fd,
+        })
+        const d = await r.json()
+        if (!r.ok || d.error) throw new Error(d.error || 'Fejl')
+        setSucces({ wpUrl: d.wpUrl, title })
+        setVisOpret(false)
+        hentMine()
+      }
+    } catch (err) {
+      setFejl(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSlet(fsId) {
+    setBusy(true); setFejl('')
+    try {
+      const token = await user.getIdToken()
+      const r = await fetch('/api/nyhed-slet.php', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fsId }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.error) throw new Error(d.error || 'Fejl')
+      setSletId(null)
+      hentMine()
+    } catch (err) {
+      setFejl(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // ── Form ──────────────────────────────────────────────────────────────────────
+  if (visOpret) {
+    const erRediger = !!editPost
+    return (
+      <div className="screen">
+        <header style={{
+          background: 'var(--green)', color: '#fff',
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 13px)',
+          paddingBottom: 14, paddingLeft: 16, paddingRight: 14,
+          display: 'flex', alignItems: 'center', gap: 10,
+        }}>
+          <button onClick={() => setVisOpret(false)} style={{
+            background: 'none', border: 'none', color: '#fff', cursor: 'pointer',
+            padding: 4, borderRadius: 8, display: 'flex', alignItems: 'center',
+          }}>
+            <BackIcon />
+          </button>
+          <span style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>
+            {erRediger ? 'Rediger nyhed' : 'Opret nyhed'}
+          </span>
+        </header>
+        <main style={{ padding: '20px 16px', maxWidth: 600, margin: '0 auto', width: '100%' }}>
+          <form onSubmit={handleIndsend} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Overskrift</label>
+              <input
+                className="form-input"
+                value={title} onChange={e => setTitle(e.target.value)}
+                placeholder="Kort og præcis overskrift"
+                maxLength={100} required
+                style={{ width: '100%' }}
+              />
+            </div>
+
+            {!erRediger && afdelinger.length > 1 && (
+              <div>
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Afdeling</label>
+                <select
+                  className="form-input"
+                  value={afdeling} onChange={e => setAfdeling(e.target.value)}
+                  style={{ width: '100%' }}
+                >
+                  {afdelinger.map(a => <option key={a} value={a}>{a}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>
+                {erRediger ? 'Ny tekst' : 'Tekst'}
+              </label>
+              <textarea
+                className="form-input"
+                value={tekst} onChange={e => setTekst(e.target.value)}
+                placeholder={erRediger ? 'Skriv den opdaterede tekst…' : 'Skriv nyhedens indhold her…'}
+                maxLength={5000}
+                required={!erRediger}
+                rows={8}
+                style={{ width: '100%', resize: 'vertical' }}
+              />
+              <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'right', marginTop: 2 }}>{tekst.length}/5000</div>
+            </div>
+
+            {!erRediger && (
+              <div>
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>
+                  Billede <span style={{ fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span>
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={e => { setBillede(e.target.files[0] || null); setConsent(false) }}
+                  style={{ fontSize: 13 }}
+                />
+                {billede && (
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={e => setConsent(e.target.checked)}
+                      style={{ marginTop: 2, flexShrink: 0 }}
+                    />
+                    <span style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
+                      Jeg bekræfter, at alle afbildede personer har givet samtykke til offentliggørelse af billedet på klubbens hjemmeside.
+                    </span>
+                  </label>
+                )}
+              </div>
+            )}
+
+            {fejl && (
+              <div style={{ background: 'var(--red-bg, #fff0f0)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', fontSize: 13, color: 'var(--red)' }}>
+                {fejl}
+              </div>
+            )}
+
+            <button type="submit" className="btn btn-primary" disabled={busy} style={{ marginTop: 4 }}>
+              {busy ? 'Sender…' : erRediger ? 'Gem ændringer' : 'Publicér nyhed'}
+            </button>
+          </form>
+        </main>
+      </div>
+    )
+  }
+
+  // ── Oversigt ──────────────────────────────────────────────────────────────────
+  return (
+    <div className="screen">
+      <header style={{
+        background: 'var(--green)', color: '#fff',
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 13px)',
+        paddingBottom: 14, paddingLeft: 16, paddingRight: 14,
+        display: 'flex', alignItems: 'center', gap: 10,
+      }}>
+        <button onClick={onBack} style={{
+          background: 'none', border: 'none', color: '#fff', cursor: 'pointer',
+          padding: 4, borderRadius: 8, display: 'flex', alignItems: 'center',
+        }}>
+          <BackIcon />
+        </button>
+        <span style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>Nyheder</span>
+      </header>
+
+      <main style={{ padding: '20px 16px', maxWidth: 600, margin: '0 auto', width: '100%' }}>
+        {succes && (
+          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
+            <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: 14, color: '#15803d' }}>✓ Nyheden er publiceret</p>
+            <p style={{ margin: '0 0 10px', fontSize: 13, color: '#166534' }}>{succes.title}</p>
+            {succes.wpUrl && (
+              <a href={succes.wpUrl} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600 }}>
+                Se den på hjemmesiden →
+              </a>
+            )}
+          </div>
+        )}
+
+        <button className="btn btn-primary" onClick={startOpret} style={{ width: '100%', marginBottom: 20 }}>
+          + Opret ny nyhed
+        </button>
+
+        {fejl && (
+          <div style={{ background: 'var(--red-bg, #fff0f0)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', fontSize: 13, color: 'var(--red)', marginBottom: 16 }}>
+            {fejl}
+          </div>
+        )}
+
+        <h2 style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>Mine nyheder</h2>
+
+        {loading ? (
+          <p style={{ fontSize: 13, color: 'var(--text3)' }}>Henter…</p>
+        ) : minePoster.length === 0 ? (
+          <p style={{ fontSize: 13, color: 'var(--text3)' }}>Du har ikke oprettet nogen nyheder endnu.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {minePoster.map(post => (
+              <div key={post.fsId} style={{
+                background: 'var(--bg)', border: '1.5px solid var(--border)',
+                borderRadius: 12, padding: '14px 16px',
+              }}>
+                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)', marginBottom: 4 }}>{post.title}</div>
+                <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>
+                  {post.afdeling} · {post.createdAt ? new Date(post.createdAt).toLocaleDateString('da-DK') : ''}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="btn"
+                    onClick={() => startRediger(post)}
+                    style={{ fontSize: 13, padding: '6px 12px' }}
+                  >
+                    Rediger
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={() => setSletId(post.fsId)}
+                    style={{ fontSize: 13, padding: '6px 12px', color: 'var(--red)' }}
+                  >
+                    Slet
+                  </button>
+                  {post.wpUrl && (
+                    <a
+                      href={post.wpUrl} target="_blank" rel="noreferrer"
+                      style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, padding: '6px 0', display: 'flex', alignItems: 'center' }}
+                    >
+                      Se på hjemmesiden →
+                    </a>
+                  )}
+                </div>
+
+                {sletId === post.fsId && (
+                  <div style={{ marginTop: 12, padding: '12px 14px', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 8 }}>
+                    <p style={{ margin: '0 0 10px', fontSize: 13, color: '#7c2d12' }}>Er du sikker? Nyheden slettes fra hjemmesiden og kan ikke gendannes.</p>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        className="btn"
+                        onClick={() => handleSlet(post.fsId)}
+                        disabled={busy}
+                        style={{ fontSize: 13, padding: '6px 12px', background: 'var(--red)', color: '#fff', border: 'none' }}
+                      >
+                        {busy ? 'Sletter…' : 'Ja, slet'}
+                      </button>
+                      <button className="btn" onClick={() => setSletId(null)} style={{ fontSize: 13, padding: '6px 12px' }}>
+                        Annuller
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
   )
 }
 

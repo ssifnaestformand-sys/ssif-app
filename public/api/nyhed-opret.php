@@ -1,0 +1,228 @@
+<?php
+/**
+ * Opret nyhed på sejssvejbaek-if.dk via WP REST API.
+ *
+ * POST multipart/form-data:
+ *   title    — overskrift (1-100 tegn)
+ *   tekst    — brødtekst (1-5000 tegn)
+ *   afdeling — afdelingsnavn
+ *   billede  — (valgfrit) billede-fil, max 10 MB, jpeg/png/gif/webp
+ *
+ * Authorization: Bearer <Firebase ID-token>
+ */
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Authorization, Content-Type');
+require_once __DIR__ . '/_auth.php';
+set_cors_headers();
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST')    { http_response_code(405); echo json_encode(['error' => 'Kun POST']); exit; }
+
+const WP_BASE = 'https://sejssvejbaek-if.dk/wp-json/wp/v2';
+
+// idraet-taksonomi-IDs fra sejssvejbaek-if.dk (hentet 2026-12-04)
+const WP_IDRAET = [
+    'fodbold'          => 32,
+    'håndbold'         => 35,
+    'floorball'        => 34,
+    'badminton'        => 36,
+    'kajak'            => 37,
+    'gymnastik'        => 31,
+    'tennis'           => 39,
+    'cykling'          => 40,
+    'volleyball'       => 43,
+    'vinterbadning'    => 42,
+    'motion & fitness' => 41,
+    'aktiv om dagen'   => 38,
+];
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+$auth        = trainer_auth();
+$uid         = $auth['uid'];
+$email       = $auth['email'];
+$conventusId = $auth['conventus_id'];
+$displayName = $auth['displayName'] ?: $auth['email'];
+$fsToken     = $auth['fsToken'];
+$projectId   = $auth['projectId'];
+$base        = $auth['base'];
+
+// ── Tjek nyhedBlokeret ────────────────────────────────────────────────────────
+$userDoc = fs_get("{$base}/users/{$uid}", $fsToken);
+if (($userDoc['fields']['nyhedBlokeret']['booleanValue'] ?? false) === true) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Du har ikke tilladelse til at oprette nyheder']);
+    exit;
+}
+
+// ── Validér input ─────────────────────────────────────────────────────────────
+$title    = strip_tags(trim($_POST['title']    ?? ''));
+$tekst    = strip_tags(trim($_POST['tekst']    ?? ''));
+$afdeling = strip_tags(trim($_POST['afdeling'] ?? ''));
+
+if (!$title)    { http_response_code(400); echo json_encode(['error' => 'Titel mangler']);    exit; }
+if (!$tekst)    { http_response_code(400); echo json_encode(['error' => 'Tekst mangler']);    exit; }
+if (!$afdeling) { http_response_code(400); echo json_encode(['error' => 'Afdeling mangler']); exit; }
+if (mb_strlen($title) > 100)  { http_response_code(400); echo json_encode(['error' => 'Titel må max være 100 tegn']);  exit; }
+if (mb_strlen($tekst) > 5000) { http_response_code(400); echo json_encode(['error' => 'Tekst må max være 5000 tegn']); exit; }
+
+// ── Autorisér: brugeren skal være leder for den valgte afdeling ───────────────
+$lederHolds = get_leder_holds($email, $conventusId, $projectId, $fsToken);
+if (empty($lederHolds)) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Du er ikke registreret som leder på nogen hold']);
+    exit;
+}
+
+$afdelingDoc    = find_afdeling_doc($afdeling, $projectId, $fsToken);
+$conventusAfdId = $afdelingDoc['id'] ?? '';
+$holdIdsForAfd  = $conventusAfdId ? find_hold_ids_for_afdeling($conventusAfdId, $projectId, $fsToken) : [];
+$erLeder        = count(array_intersect(array_keys($lederHolds), $holdIdsForAfd)) > 0;
+
+if (!$erLeder) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Du er ikke leder for denne afdeling']);
+    exit;
+}
+
+// ── WP-auth ───────────────────────────────────────────────────────────────────
+$wpUser = getenv('WP_USERNAME') ?: '';
+$wpPass = getenv('WP_APPLICATION_PASSWORD') ?: '';
+if (!$wpUser || !$wpPass) {
+    http_response_code(500);
+    echo json_encode(['error' => 'WordPress-konfiguration mangler på serveren']);
+    exit;
+}
+$wpAuth = 'Basic ' . base64_encode("{$wpUser}:{$wpPass}");
+
+// ── Billedupload til WP media library ─────────────────────────────────────────
+$mediaId = 0;
+if (!empty($_FILES['billede']) && $_FILES['billede']['error'] === UPLOAD_ERR_OK) {
+    $file     = $_FILES['billede'];
+    $maxBytes = 10 * 1024 * 1024;
+
+    if ($file['size'] > $maxBytes) {
+        http_response_code(400); echo json_encode(['error' => 'Billede for stor (maks 10 MB)']); exit;
+    }
+
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime  = finfo_file($finfo, $file['tmp_name']);
+    finfo_close($finfo);
+
+    $allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!in_array($mime, $allowedMimes, true)) {
+        http_response_code(400); echo json_encode(['error' => 'Kun JPEG, PNG, GIF og WebP er tilladt']); exit;
+    }
+
+    // Sanitér filnavn — aldrig lade klientens navn gå direkte i Content-Disposition
+    $origName   = basename($file['name'] ?? 'billede.jpg');
+    $safeNavn   = preg_replace('/[^a-zA-Z0-9._-]/', '_', $origName);
+    $bildehData = file_get_contents($file['tmp_name']);
+
+    $mediaRaw = @file_get_contents(WP_BASE . '/media', false, stream_context_create(['http' => [
+        'method'        => 'POST',
+        'header'        => "Authorization: {$wpAuth}\r\n"
+                         . "Content-Disposition: attachment; filename=\"{$safeNavn}\"\r\n"
+                         . "Content-Type: {$mime}\r\n",
+        'content'       => $bildehData,
+        'timeout'       => 30,
+        'ignore_errors' => true,
+    ]]));
+    $mediaResult = $mediaRaw ? json_decode($mediaRaw, true) : null;
+    $mediaId     = (int)($mediaResult['id'] ?? 0);
+}
+
+// ── Idraet term-ID ────────────────────────────────────────────────────────────
+$termId = WP_IDRAET[mb_strtolower($afdeling, 'UTF-8')] ?? 0;
+
+// ── Byg WP post-indhold ───────────────────────────────────────────────────────
+$footerHtml = '<hr><p><em>Skrevet af ' . htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8')
+            . ', ' . htmlspecialchars($afdeling, ENT_QUOTES, 'UTF-8') . '</em></p>';
+$content    = nl2br(htmlspecialchars($tekst, ENT_QUOTES, 'UTF-8')) . $footerHtml;
+
+$wpPayload = [
+    'title'   => $title,
+    'content' => $content,
+    'status'  => 'publish',
+];
+if ($mediaId)  $wpPayload['featured_media'] = $mediaId;
+if ($termId)   $wpPayload['idraet']          = [$termId];
+
+// ── Opret WP post ─────────────────────────────────────────────────────────────
+$wpRaw = @file_get_contents(WP_BASE . '/posts', false, stream_context_create(['http' => [
+    'method'        => 'POST',
+    'header'        => "Authorization: {$wpAuth}\r\nContent-Type: application/json\r\n",
+    'content'       => json_encode($wpPayload, JSON_UNESCAPED_UNICODE),
+    'timeout'       => 30,
+    'ignore_errors' => true,
+]]));
+
+$wpResult = $wpRaw ? json_decode($wpRaw, true) : null;
+$wpPostId = (int)($wpResult['id'] ?? 0);
+$wpUrl    = $wpResult['link'] ?? '';
+
+if (!$wpPostId) {
+    $wpError = $wpResult['message'] ?? ($wpResult['code'] ?? 'Ukendt WP-fejl');
+    http_response_code(502);
+    echo json_encode(['error' => 'Kunne ikke oprette nyhed på hjemmesiden: ' . $wpError], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ── Gem i Firestore ───────────────────────────────────────────────────────────
+$now    = date('Y-m-d\TH:i:s\Z');
+$fsId   = fs_create($projectId, $fsToken, 'nyheder', [
+    'wpPostId'     => ['integerValue' => (string)$wpPostId],
+    'wpUrl'        => ['stringValue'  => $wpUrl],
+    'title'        => ['stringValue'  => $title],
+    'afdeling'     => ['stringValue'  => $afdeling],
+    'oprettetAf'   => ['stringValue'  => $uid],
+    'opretterNavn' => ['stringValue'  => $displayName],
+    'createdAt'    => ['timestampValue' => $now],
+]);
+
+echo json_encode([
+    'ok'       => true,
+    'wpPostId' => $wpPostId,
+    'wpUrl'    => $wpUrl,
+    'fsId'     => $fsId,
+], JSON_UNESCAPED_UNICODE);
+
+// ── Hjælpefunktioner (mønster fra afdeling-send.php) ─────────────────────────
+
+function find_afdeling_doc(string $navn, string $projectId, string $fsToken): ?array {
+    $rows = fs_run_query($projectId, $fsToken, ['structuredQuery' => [
+        'from'  => [['collectionId' => 'afdelinger']],
+        'where' => ['fieldFilter' => [
+            'field' => ['fieldPath' => 'navn'],
+            'op'    => 'EQUAL',
+            'value' => ['stringValue' => $navn],
+        ]],
+        'limit' => 1,
+    ]]);
+    foreach ($rows as $row) {
+        if (!isset($row['document']['fields'])) continue;
+        $f = $row['document']['fields'];
+        return ['id' => $f['id']['integerValue'] ?? $f['id']['stringValue'] ?? ''];
+    }
+    return null;
+}
+
+function find_hold_ids_for_afdeling(string $conventusAfdId, string $projectId, string $fsToken): array {
+    $rows = fs_run_query($projectId, $fsToken, ['structuredQuery' => [
+        'from'  => [['collectionId' => 'holds']],
+        'where' => ['fieldFilter' => [
+            'field' => ['fieldPath' => 'afdeling_id'],
+            'op'    => 'EQUAL',
+            'value' => ['integerValue' => (string)(int)$conventusAfdId],
+        ]],
+    ]]);
+    $ids = [];
+    foreach ($rows as $row) {
+        if (!isset($row['document']['fields'])) continue;
+        $f  = $row['document']['fields'];
+        $id = (string)($f['conventus_id']['integerValue'] ?? $f['conventus_id']['stringValue'] ?? '');
+        if ($id) $ids[] = $id;
+    }
+    return $ids;
+}
