@@ -3697,6 +3697,10 @@ function NyhedScreen({ user, onBack }) {
     )
   }, [])
 
+  useEffect(() => {
+    if (afdelinger.length > 0 && !afdeling) setAfdeling(afdelinger[0])
+  }, [afdelinger])
+
   async function hentMine() {
     setLoading(true)
     try {
