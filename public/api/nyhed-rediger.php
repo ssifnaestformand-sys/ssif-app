@@ -16,7 +16,8 @@ set_cors_headers();
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST')    { http_response_code(405); echo json_encode(['error' => 'Kun POST']); exit; }
 
-$WP_BASE = rtrim(getenv('WP_BASE_URL') ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
+define('SSIF_INTERNAL', true);
+require_once __DIR__ . '/_wp_credentials.php';
 
 $auth      = trainer_auth();
 $uid       = $auth['uid'];
@@ -57,13 +58,10 @@ if ($uid !== $oprettetAf && !$erFormand) {
     exit;
 }
 
-// ── WP-auth ───────────────────────────────────────────────────────────────────
-$wpUser = getenv('WP_USERNAME') ?: '';
-$wpPass = getenv('WP_APPLICATION_PASSWORD') ?: '';
-if (!$wpUser || !$wpPass) {
-    http_response_code(500); echo json_encode(['error' => 'WordPress-konfiguration mangler']); exit;
-}
-$wpAuth = 'Basic ' . base64_encode("{$wpUser}:{$wpPass}");
+// ── WP-auth og base-URL ───────────────────────────────────────────────────────
+$hjemmesideDoc = fs_get("{$base}/settings/hjemmeside", $fsToken);
+$WP_BASE       = rtrim($hjemmesideDoc['fields']['wp_url']['stringValue'] ?? 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
+$wpAuth        = 'Basic ' . base64_encode(WP_API_USERNAME . ':' . WP_API_PASSWORD);
 
 // Genbyg indholdet med opdateret tekst — behold footeren
 $footerHtml = '<hr><p><em>Skrevet af ' . htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8')

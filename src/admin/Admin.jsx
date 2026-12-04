@@ -355,8 +355,9 @@ function Sidebar({ page, setPage, userDoc, user, onLogout }) {
       }))
       .filter(g => g.items.length > 0),
     ...(isAdmin ? [{ label: 'Administration', items: [
-      { id: 'holds_admin', label: 'Hold',   icon: 'users'  },
-      { id: 'users',       label: 'Adgang', icon: 'shield' },
+      { id: 'holds_admin',    label: 'Hold',       icon: 'users'   },
+      { id: 'users',          label: 'Adgang',     icon: 'shield'  },
+      { id: 'hjemmeside_admin', label: 'Hjemmeside', icon: 'monitor' },
     ]}] : []),
   ]
 
@@ -7517,6 +7518,76 @@ function TaHoldsPage() {
   )
 }
 
+// ─── HjemmesidePage ──────────────────────────────────────────────────────────
+
+function HjemmesidePage() {
+  const [wpUrl,    setWpUrl]    = useState('')
+  const [loading,  setLoading]  = useState(true)
+  const [saving,   setSaving]   = useState(false)
+  const [feedback, setFeedback] = useState(null)
+
+  useEffect(() => {
+    getDoc(doc(db, 'settings', 'hjemmeside'))
+      .then(snap => { if (snap.exists()) setWpUrl(snap.data().wp_url ?? '') })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
+
+  async function handleSave(e) {
+    e.preventDefault()
+    const url = wpUrl.trim()
+    if (!url) return
+    setSaving(true); setFeedback(null)
+    try {
+      await setDoc(doc(db, 'settings', 'hjemmeside'), { wp_url: url }, { merge: true })
+      setFeedback({ ok: true, msg: 'Gemt.' })
+    } catch (err) {
+      setFeedback({ ok: false, msg: `Fejl: ${err.message}` })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) return <div className="page-header"><p>Indlæser…</p></div>
+
+  return (
+    <>
+      <div className="page-header">
+        <h1 className="page-title">Hjemmeside</h1>
+      </div>
+      <div className="card" style={{ maxWidth: 520 }}>
+        <div className="card-header"><strong>WordPress REST API — base-URL</strong></div>
+        <form onSubmit={handleSave} style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div>
+            <label className="form-label">URL til WordPress-site</label>
+            <input
+              className="form-input"
+              type="url"
+              value={wpUrl}
+              onChange={e => setWpUrl(e.target.value)}
+              placeholder="https://www.sejssvejbaek-if.dk/wp-json/wp/v2"
+            />
+            <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6 }}>
+              Staging: <code>https://www.sejssvejbaek-if.dk/stg_b4df5/wp-json/wp/v2</code><br />
+              Produktion: <code>https://www.sejssvejbaek-if.dk/wp-json/wp/v2</code>
+            </p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button className="btn btn-primary" type="submit" disabled={saving || !wpUrl.trim()}>
+              {saving ? 'Gemmer…' : 'Gem'}
+            </button>
+            {feedback && (
+              <span style={{ fontSize: 13, color: feedback.ok ? 'var(--green)' : 'var(--red)' }}>
+                {feedback.msg}
+              </span>
+            )}
+          </div>
+        </form>
+      </div>
+    </>
+  )
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 const PAGE_TITLES = {
@@ -7524,7 +7595,8 @@ const PAGE_TITLES = {
   ta_trænere:       'Trænere',
   ta_kommunikation: 'Kommunikation',
   traener_app:      'Indstillinger',
-  holds_admin:     'Hold',
+  holds_admin:        'Hold',
+  hjemmeside_admin:   'Hjemmeside',
   dashboard:       'Dashboard',
   messages:        'Beskeder',
   news:            'Nyheder',
@@ -7630,6 +7702,7 @@ export default function AdminApp() {
       }
       if (page === 'users') return <UsersPage authUser={authUser} userDoc={userDoc} />
       if (page === 'holds_admin') return <HoldsAdminPage authUser={authUser} />
+      if (page === 'hjemmeside_admin') return <HjemmesidePage />
     }
     // All other pages respect granular permissions
     if (!hasPageAccess(userDoc, page)) {
