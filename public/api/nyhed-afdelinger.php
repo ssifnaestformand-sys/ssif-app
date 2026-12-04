@@ -1,0 +1,58 @@
+<?php
+/**
+ * Returnerer de afdelinger brugeren er leder for — bruges til afdeling-vælger i nyheds-formularen.
+ *
+ * holds-collection har kun afdeling_id (integer), ikke afdeling-navn (string).
+ * Endpointet slår afdeling-navne op via afdelinger-collection.
+ *
+ * GET — Authorization: Bearer <Firebase ID-token>
+ * Returnerer: { ok: true, afdelinger: ["Fodbold", "Håndbold", ...] }
+ */
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Methods: GET, OPTIONS');
+header('Access-Control-Allow-Headers: Authorization, Content-Type');
+require_once __DIR__ . '/_auth.php';
+set_cors_headers();
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+if ($_SERVER['REQUEST_METHOD'] !== 'GET')     { http_response_code(405); echo json_encode(['error' => 'Kun GET']); exit; }
+
+$auth        = trainer_auth();
+$email       = $auth['email'];
+$conventusId = $auth['conventus_id'];
+$fsToken     = $auth['fsToken'];
+$projectId   = $auth['projectId'];
+$base        = $auth['base'];
+
+$lederHolds = get_leder_holds($email, $conventusId, $projectId, $fsToken);
+$afdNavne   = [];
+$seenAfdIds = [];
+
+foreach (array_keys($lederHolds) as $holdId) {
+    $holdDoc = fs_get("{$base}/holds/{$holdId}", $fsToken);
+    if (!$holdDoc) continue;
+    $f = $holdDoc['fields'];
+
+    // Prøv afdeling-string direkte (nyere syncs sætter dette)
+    $navn = $f['afdeling']['stringValue'] ?? null;
+    if ($navn && !in_array($navn, $afdNavne, true)) {
+        $afdNavne[] = $navn;
+        continue;
+    }
+
+    // Fallback: slå afdeling_id op i afdelinger-collection
+    $afdId = $f['afdeling_id']['integerValue'] ?? $f['afdeling_id']['stringValue'] ?? null;
+    if (!$afdId || in_array($afdId, $seenAfdIds, true)) continue;
+    $seenAfdIds[] = $afdId;
+
+    $afdDoc = fs_get("{$base}/afdelinger/{$afdId}", $fsToken);
+    if (!$afdDoc) continue;
+    $afdNavn = $afdDoc['fields']['navn']['stringValue'] ?? null;
+    if ($afdNavn && !in_array($afdNavn, $afdNavne, true)) {
+        $afdNavne[] = $afdNavn;
+    }
+}
+
+sort($afdNavne);
+echo json_encode(['ok' => true, 'afdelinger' => $afdNavne], JSON_UNESCAPED_UNICODE);

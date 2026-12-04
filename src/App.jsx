@@ -425,7 +425,7 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
   }
 
   if (showNyheder) {
-    return <NyhedScreen user={user} holds={holds} onBack={() => setShowNyheder(false)} />
+    return <NyhedScreen user={user} onBack={() => setShowNyheder(false)} />
   }
 
   return (
@@ -3669,9 +3669,8 @@ function UdlaegGodkendScreen({ user, udlaeg, onBack, onDone }) {
 
 // ── NyhedScreen ───────────────────────────────────────────────────────────────
 
-function NyhedScreen({ user, holds, onBack }) {
-  const afdelinger = [...new Set(holds.map(h => h.afdeling).filter(Boolean))]
-
+function NyhedScreen({ user, onBack }) {
+  const [afdelinger,  setAfdelinger]  = useState([])
   const [visOpret,    setVisOpret]    = useState(false)
   const [minePoster,  setMinePoster]  = useState([])
   const [loading,     setLoading]     = useState(true)
@@ -3684,11 +3683,19 @@ function NyhedScreen({ user, holds, onBack }) {
   // Form-state
   const [title,     setTitle]     = useState('')
   const [tekst,     setTekst]     = useState('')
-  const [afdeling,  setAfdeling]  = useState(afdelinger[0] || '')
+  const [afdeling,  setAfdeling]  = useState('')
   const [billede,   setBillede]   = useState(null) // File
   const [consent,   setConsent]   = useState(false)
 
-  useEffect(() => { hentMine() }, [])
+  useEffect(() => {
+    hentMine()
+    user.getIdToken().then(token =>
+      fetch('/api/nyhed-afdelinger.php', { headers: { Authorization: `Bearer ${token}` } })
+        .then(r => r.json())
+        .then(d => { if (d.ok && d.afdelinger.length > 0) setAfdelinger(d.afdelinger) })
+        .catch(() => {})
+    )
+  }, [])
 
   async function hentMine() {
     setLoading(true)
