@@ -3814,9 +3814,9 @@ function NyhedScreen({ user, holds, onBack }) {
         }}>
           <button onClick={() => setVisOpret(false)} style={{
             background: 'none', border: 'none', color: '#fff', cursor: 'pointer',
-            padding: 4, borderRadius: 8, display: 'flex', alignItems: 'center',
+            fontSize: 14, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 5, padding: '0 8px 0 0',
           }}>
-            <BackIcon />
+            <BackChevronIcon /> Tilbage
           </button>
           <span style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>
             {erRediger ? 'Rediger nyhed' : 'Opret nyhed'}
@@ -3917,9 +3917,9 @@ function NyhedScreen({ user, holds, onBack }) {
       }}>
         <button onClick={onBack} style={{
           background: 'none', border: 'none', color: '#fff', cursor: 'pointer',
-          padding: 4, borderRadius: 8, display: 'flex', alignItems: 'center',
+          fontSize: 14, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 5, padding: '0 8px 0 0',
         }}>
-          <BackIcon />
+          <BackChevronIcon /> Tilbage
         </button>
         <span style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>Nyheder</span>
       </header>
