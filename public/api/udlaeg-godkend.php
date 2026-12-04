@@ -274,16 +274,37 @@ if ($econAppToken && $econAgrToken && $kontering) {
             'entries'        => ['supplierInvoices' => [$entry]],
         ];
 
-        $econRaw = @file_get_contents("https://restapi.e-conomic.com/journals/{$journalNr}/vouchers", false,
-            stream_context_create(['http' => [
-                'method'        => 'POST',
-                'header'        => "X-AppSecretToken: {$econAppToken}\r\nX-AgreementGrantToken: {$econAgrToken}\r\nContent-Type: application/json\r\n",
-                'content'       => json_encode($payload),
-                'timeout'       => 20,
-                'ignore_errors' => true,
-            ]]));
-        $econHttpHeaders = $http_response_header ?? [];
-        $econPhpErr      = error_get_last()['message'] ?? null;
+        $econHttpHeaders = [];
+        $econPhpErr      = null;
+        $maxForsøg       = 5;
+        for ($forsøg = 0; $forsøg < $maxForsøg; $forsøg++) {
+            $payload['voucherNumber'] = $nextNr;
+            $econRaw = @file_get_contents("https://restapi.e-conomic.com/journals/{$journalNr}/vouchers", false,
+                stream_context_create(['http' => [
+                    'method'        => 'POST',
+                    'header'        => "X-AppSecretToken: {$econAppToken}\r\nX-AgreementGrantToken: {$econAgrToken}\r\nContent-Type: application/json\r\n",
+                    'content'       => json_encode($payload),
+                    'timeout'       => 20,
+                    'ignore_errors' => true,
+                ]]));
+            $econHttpHeaders = $http_response_header ?? [];
+            $econPhpErr      = error_get_last()['message'] ?? null;
+            $econResult      = $econRaw ? json_decode($econRaw, true) : null;
+            // E06010 = bilagsnummer allerede i brug i e-conomic → prøv næste nummer
+            if (($econResult['errorCode'] ?? '') === 'E06010') {
+                $nextNr++;
+                @file_get_contents("{$base}/settings/udlaeg_config?updateMask.fieldPaths=economic_last_voucher_nr", false,
+                    stream_context_create(['http' => [
+                        'method'        => 'PATCH',
+                        'header'        => "Authorization: Bearer {$fsToken}\r\nContent-Type: application/json\r\n",
+                        'content'       => json_encode(['fields' => ['economic_last_voucher_nr' => ['integerValue' => (string)$nextNr]]]),
+                        'timeout'       => 5,
+                        'ignore_errors' => true,
+                    ]]));
+                continue;
+            }
+            break;
+        }
     } else {
         // ── Kladde (finansbilag via legacy REST API) ──────────────────────────
         $econRaw = @file_get_contents("https://restapi.e-conomic.com/journals/{$journalNr}/vouchers", false,
@@ -306,7 +327,8 @@ if ($econAppToken && $econAgrToken && $kontering) {
             ]]));
     }
 
-    if ($econRaw) $econResult = json_decode($econRaw, true);
+    // Kladde-gren: $econResult ikke sat endnu — dekod her. Leverandorfaktura-gren: sat i retry-loop ovenfor.
+    if ($econRaw && $econResult === null) $econResult = json_decode($econRaw, true);
 }
 
 // ── Gem e-conomic-svar i Firestore ────────────────────────────────────────────
@@ -412,7 +434,8 @@ $econMask = implode('&', array_map(fn($k) => 'updateMask.fieldPaths=' . urlencod
 ]]));
 
 echo json_encode([
-    'ok'       => true,
-    'status'   => 'godkendt',
-    'economic' => $econStatus,
+    'ok'          => true,
+    'status'      => 'godkendt',
+    'economic'    => $econStatus,
+    'econForsøg'  => $forsøg ?? null,
 ], JSON_UNESCAPED_UNICODE);

@@ -3481,6 +3481,7 @@ function UdlaegGodkendScreen({ user, udlaeg, onBack, onDone }) {
   const [begrundelse,  setBegrundelse] = useState('')
   const [sending,      setSending]     = useState(false)
   const [error,        setError]       = useState('')
+  const [econFejl,     setEconFejl]    = useState(false)
   const [visKvittering, setVisKvittering] = useState(false)
 
   useEffect(() => {
@@ -3504,8 +3505,10 @@ function UdlaegGodkendScreen({ user, udlaeg, onBack, onDone }) {
         body: JSON.stringify({ udlaegId: udlaeg.id, kontering, konteringNavn }),
       })
       const data = await res.json()
-      if (data.ok) { onDone() }
-      else setError(data.error || 'Fejl ved godkendelse')
+      if (data.ok) {
+        if (data.economic === 'error') setEconFejl(true)
+        else onDone()
+      } else setError(data.error || 'Fejl ved godkendelse')
     } catch { setError('Fejl ved godkendelse') }
     finally { setSending(false) }
   }
@@ -3578,12 +3581,24 @@ function UdlaegGodkendScreen({ user, udlaeg, onBack, onDone }) {
               </select>
             </div>
             {error && <p style={{ color: 'var(--red)', fontSize: 13, margin: 0 }}>{error}</p>}
-            <button className="btn btn-primary" disabled={sending || !kontering} onClick={handleGodkend} style={{ width: '100%' }}>
-              {sending ? 'Godkender…' : 'Godkend udlæg ✓'}
-            </button>
-            <button className="btn btn-ghost" style={{ color: 'var(--red)', width: '100%' }} onClick={() => { setVisAfvis(true); setError('') }}>
-              Afvis udlæg
-            </button>
+            {econFejl ? (
+              <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 10, padding: '14px 16px' }}>
+                <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: 14, color: '#9a3412' }}>⚠️ Udlægget er godkendt</p>
+                <p style={{ margin: '0 0 12px', fontSize: 13, color: '#7c2d12', lineHeight: 1.5 }}>
+                  Men det lykkedes ikke at oprette posten i e-conomic. Kontakt administratoren, som skal oprette posten manuelt.
+                </p>
+                <button className="btn btn-primary" style={{ width: '100%' }} onClick={onDone}>Forstået — luk</button>
+              </div>
+            ) : (
+              <>
+                <button className="btn btn-primary" disabled={sending || !kontering} onClick={handleGodkend} style={{ width: '100%' }}>
+                  {sending ? 'Godkender…' : 'Godkend udlæg ✓'}
+                </button>
+                <button className="btn btn-ghost" style={{ color: 'var(--red)', width: '100%' }} onClick={() => { setVisAfvis(true); setError('') }}>
+                  Afvis udlæg
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
