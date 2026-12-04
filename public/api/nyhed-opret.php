@@ -169,7 +169,7 @@ $wpUrl    = $wpResult['link'] ?? '';
 
 if (!$wpPostId) {
     $wpMsg = $wpResult['message'] ?? $wpResult['code'] ?? null;
-    $debug = "HTTP {$wpStatus} — " . ($wpMsg ? $wpMsg : mb_substr($wpRaw ?: '(tomt svar)', 0, 300));
+    $debug = "HTTP {$wpStatus} mod {$WP_BASE}/posts — " . ($wpMsg ? $wpMsg : mb_substr($wpRaw ?: '(tomt svar)', 0, 300));
     http_response_code(502);
     echo json_encode(['error' => 'Kunne ikke oprette nyhed: ' . $debug], JSON_UNESCAPED_UNICODE);
     exit;
