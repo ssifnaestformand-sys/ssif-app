@@ -1,10 +1,6 @@
 # CONVENTUS_KEY injiceres af deploy-pipeline (se deploy.yml)
 # Må IKKE committes med en rigtig nøgle
 SetEnv CONVENTUS_KEY CONVENTUS_KEY_PLACEHOLDER
-SetEnv WP_USERNAME WP_USERNAME_PLACEHOLDER
-SetEnv WP_APPLICATION_PASSWORD WP_APPLICATION_PASSWORD_PLACEHOLDER
-SetEnv WP_BASE_URL WP_BASE_URL_PLACEHOLDER
-
 # Sikkerhedsheaders
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"
