@@ -150,22 +150,28 @@ if ($mediaId)  $wpPayload['featured_media'] = $mediaId;
 if ($termId)   $wpPayload['idraet']          = [$termId];
 
 // ── Opret WP post ─────────────────────────────────────────────────────────────
-$wpRaw = @file_get_contents($WP_BASE . '/posts', false, stream_context_create(['http' => [
+$wpCtx   = stream_context_create(['http' => [
     'method'        => 'POST',
     'header'        => "Authorization: {$wpAuth}\r\nContent-Type: application/json\r\n",
     'content'       => json_encode($wpPayload, JSON_UNESCAPED_UNICODE),
     'timeout'       => 30,
     'ignore_errors' => true,
-]]));
-
+]]);
+$wpRaw    = @file_get_contents($WP_BASE . '/posts', false, $wpCtx);
+$wpStatus = 0;
+if (!empty($http_response_header)) {
+    preg_match('/HTTP\/\S+ (\d+)/', $http_response_header[0] ?? '', $m);
+    $wpStatus = (int)($m[1] ?? 0);
+}
 $wpResult = $wpRaw ? json_decode($wpRaw, true) : null;
 $wpPostId = (int)($wpResult['id'] ?? 0);
 $wpUrl    = $wpResult['link'] ?? '';
 
 if (!$wpPostId) {
-    $wpError = $wpResult['message'] ?? ($wpResult['code'] ?? 'Ukendt WP-fejl');
+    $wpMsg = $wpResult['message'] ?? $wpResult['code'] ?? null;
+    $debug = "HTTP {$wpStatus} — " . ($wpMsg ? $wpMsg : mb_substr($wpRaw ?: '(tomt svar)', 0, 300));
     http_response_code(502);
-    echo json_encode(['error' => 'Kunne ikke oprette nyhed på hjemmesiden: ' . $wpError], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'Kunne ikke oprette nyhed: ' . $debug], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
