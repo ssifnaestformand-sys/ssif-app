@@ -3174,23 +3174,11 @@ function UsersPage({ authUser, userDoc }) {
     const [type, setType]           = useState((user.isAdmin === true || user.role === 'admin') ? 'superadmin' : 'custom')
     const [perms, setPerms]         = useState(user.permissions ?? BACKOFFICE_PAGES.map(p => p.id))
     const [holdsSel, setHoldsSel]   = useState((user.holds ?? []).map(String))
-    const [supportNotify, setSupportNotify]     = useState(user.supportNotify === true)
-    const [nyhedAdgang, setNyhedAdgang]         = useState(user.nyhedAfdelinger !== undefined ? 'specifik' : 'standard')
-    const [nyhedAfdelinger, setNyhedAfdelinger] = useState(user.nyhedAfdelinger ?? [])
-    const [alleAfdelinger, setAlleAfdelinger]   = useState([])
-    const [busy, setBusy]                       = useState(false)
-
-    useEffect(() => {
-      getDocs(collection(db, 'afdelinger'))
-        .then(snap => setAlleAfdelinger(snap.docs.map(d => d.data().navn).filter(Boolean).sort()))
-        .catch(() => {})
-    }, [])
+    const [supportNotify, setSupportNotify] = useState(user.supportNotify === true)
+    const [busy, setBusy]                   = useState(false)
 
     function togglePerm(id) {
       setPerms(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
-    }
-    function toggleNyhedAfd(navn) {
-      setNyhedAfdelinger(prev => prev.includes(navn) ? prev.filter(n => n !== navn) : [...prev, navn])
     }
     function toggleHold(id) {
       const s = String(id)
@@ -3206,10 +3194,9 @@ function UsersPage({ authUser, userDoc }) {
     async function save() {
       setBusy(true)
       try {
-        const nyhedAfd = nyhedAdgang === 'standard' ? deleteField() : nyhedAfdelinger
         const updates = type === 'superadmin'
-          ? { role: 'admin', isAdmin: true, permissions: null, holds: holdsSel, supportNotify, nyhedAfdelinger: nyhedAfd }
-          : { role: 'trainer', isAdmin: false, permissions: perms, holds: holdsSel, supportNotify, nyhedAfdelinger: nyhedAfd }
+          ? { role: 'admin', isAdmin: true, permissions: null, holds: holdsSel, supportNotify }
+          : { role: 'trainer', isAdmin: false, permissions: perms, holds: holdsSel, supportNotify }
         await updateDoc(doc(db, 'users', user.id), updates)
         setAllUsers(us => us.map(u => u.id === user.id ? { ...u, ...updates } : u))
         setExpanded(null)
@@ -3294,39 +3281,6 @@ function UsersPage({ authUser, userDoc }) {
             <input type="checkbox" checked={supportNotify} onChange={e => setSupportNotify(e.target.checked)} />
             Send email ved ny supporthenvendelse fra træner-appen
           </label>
-        </div>
-
-        {/* Nyheder */}
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text2)', letterSpacing: '.5px', marginBottom: 8 }}>Nyheder på hjemmesiden</div>
-          <div style={{ display: 'flex', gap: 20, marginBottom: 8 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
-              <input type="radio" checked={nyhedAdgang === 'standard'} onChange={() => setNyhedAdgang('standard')} />
-              Standard (egne afdelinger fra Conventus)
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
-              <input type="radio" checked={nyhedAdgang === 'specifik'} onChange={() => setNyhedAdgang('specifik')} />
-              Specifik adgang
-            </label>
-          </div>
-          {nyhedAdgang === 'specifik' && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', paddingLeft: 4 }}>
-              {alleAfdelinger.length === 0
-                ? <span style={{ fontSize: 12, color: 'var(--text3)' }}>Henter afdelinger…</span>
-                : alleAfdelinger.map(navn => (
-                    <label key={navn} className={`hold-check-label ${nyhedAfdelinger.includes(navn) ? 'selected' : ''}`}>
-                      <input type="checkbox" checked={nyhedAfdelinger.includes(navn)} onChange={() => toggleNyhedAfd(navn)} />
-                      {navn}
-                    </label>
-                  ))
-              }
-              {alleAfdelinger.length > 0 && nyhedAfdelinger.length === 0 && (
-                <span style={{ fontSize: 11, color: 'var(--text3)', alignSelf: 'center', marginLeft: 4 }}>
-                  Ingen afkrydset = blokeret
-                </span>
-              )}
-            </div>
-          )}
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>
@@ -6402,19 +6356,22 @@ function TaBegivenhederPage() {
 // ─── Træner app: Trænere ─────────────────────────────────────────────────────
 
 function TaTraenerePage() {
-  const [users,     setUsers]     = useState([])
-  const [holdMap,   setHoldMap]   = useState({})
-  const [loading,   setLoading]   = useState(true)
-  const [search,    setSearch]    = useState('')
-  const [drillHold, setDrillHold] = useState(null) // { id, name }
-  const [sort,      setSort]      = useState({ col: 'name', dir: 'asc' })
+  const [users,          setUsers]          = useState([])
+  const [holdMap,        setHoldMap]        = useState({})
+  const [alleAfdelinger, setAlleAfdelinger] = useState([])
+  const [loading,        setLoading]        = useState(true)
+  const [search,         setSearch]         = useState('')
+  const [drillHold,      setDrillHold]      = useState(null)
+  const [sort,           setSort]           = useState({ col: 'name', dir: 'asc' })
+  const [nyhedEdit,      setNyhedEdit]      = useState(null) // userId
 
   useEffect(() => {
     Promise.all([
       getDocs(query(collection(db, 'members'), where('isLeder', '==', true))),
       getDocs(collection(db, 'holds')),
       getDocs(collection(db, 'users')),
-    ]).then(([mSnap, hSnap, uSnap]) => {
+      getDocs(collection(db, 'afdelinger')),
+    ]).then(([mSnap, hSnap, uSnap, aSnap]) => {
       const hm = {}
       hSnap.docs.forEach(d => {
         const titel = d.data().titel || d.id
@@ -6422,9 +6379,8 @@ function TaTraenerePage() {
         if (d.data().conventus_id != null) hm[String(d.data().conventus_id)] = titel
       })
       setHoldMap(hm)
+      setAlleAfdelinger(aSnap.docs.map(d => d.data().navn).filter(Boolean).sort())
 
-      // Google-login: users/{google_uid}.email = 'bruger@...' — opslag via email
-      // Conventus-login: users/conventus_{id}.email = '' — opslag via UID-prefix
       const userByEmail = {}
       const userByConventusId = {}
       uSnap.docs.forEach(d => {
@@ -6450,6 +6406,7 @@ function TaTraenerePage() {
             email: u?.email || emails[0] || '',
             lederHolds: lh,
             lastSeen: u?.lastSeen || null,
+            nyhedAfdelinger: u?.nyhedAfdelinger,
           }
         })
         .filter(Boolean))
@@ -6535,29 +6492,63 @@ function TaTraenerePage() {
                 <SortTh col="email">E-mail</SortTh>
                 <SortTh col="holds">Hold (leder)</SortTh>
                 <SortTh col="seen">Sidst logget ind</SortTh>
+                <th>Nyheder</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map(u => {
                 const holds = trainerHolds(u)
+                const afd   = u.nyhedAfdelinger
+                const nyhedLabel = afd === undefined
+                  ? <span style={{ fontSize: 11, color: 'var(--text3)' }}>Standard</span>
+                  : afd.length === 0
+                    ? <span style={{ fontSize: 11, color: 'var(--red, #dc2626)', fontWeight: 600 }}>Blokeret</span>
+                    : <span style={{ fontSize: 11, color: 'var(--blue, #2563eb)' }}>{afd.join(', ')}</span>
                 return (
-                  <tr key={u.id}>
-                    <td style={{ fontWeight: 600, fontSize: 13 }}>{u.displayName || '–'}</td>
-                    <td style={{ fontSize: 12, color: 'var(--text2)' }}>{u.email || '–'}</td>
-                    <td style={{ fontSize: 12 }}>
-                      {holds.length === 0 ? <span style={{ color: 'var(--text3)' }}>–</span> : (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                          {holds.map(h => (
-                            <span key={h.id} onClick={() => setDrillHold(h)}
-                              style={{ background: 'var(--green-soft)', color: 'var(--green)', borderRadius: 4, padding: '2px 7px', fontSize: 11, fontWeight: 600, cursor: 'pointer', userSelect: 'none' }}>
-                              {h.name}
-                            </span>
-                          ))}
+                  <Fragment key={u.id}>
+                    <tr>
+                      <td style={{ fontWeight: 600, fontSize: 13 }}>{u.displayName || '–'}</td>
+                      <td style={{ fontSize: 12, color: 'var(--text2)' }}>{u.email || '–'}</td>
+                      <td style={{ fontSize: 12 }}>
+                        {holds.length === 0 ? <span style={{ color: 'var(--text3)' }}>–</span> : (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                            {holds.map(h => (
+                              <span key={h.id} onClick={() => setDrillHold(h)}
+                                style={{ background: 'var(--green-soft)', color: 'var(--green)', borderRadius: 4, padding: '2px 7px', fontSize: 11, fontWeight: 600, cursor: 'pointer', userSelect: 'none' }}>
+                                {h.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{fmt(u.lastSeen)}</td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {nyhedLabel}
+                          <button className="btn btn-ghost btn-sm"
+                            onClick={() => setNyhedEdit(nyhedEdit === u.id ? null : u.id)}
+                            style={{ fontSize: 11, padding: '2px 8px' }}>
+                            {nyhedEdit === u.id ? 'Luk' : 'Rediger'}
+                          </button>
                         </div>
-                      )}
-                    </td>
-                    <td style={{ fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{fmt(u.lastSeen)}</td>
-                  </tr>
+                      </td>
+                    </tr>
+                    {nyhedEdit === u.id && (
+                      <tr>
+                        <td colSpan={5} style={{ padding: '16px 20px', background: 'var(--bg)', borderBottom: '1px solid var(--border)' }}>
+                          <NyhedAdgangEditor
+                            user={u}
+                            alleAfdelinger={alleAfdelinger}
+                            onSave={updates => {
+                              setUsers(us => us.map(x => x.id === u.id ? { ...x, ...updates } : x))
+                              setNyhedEdit(null)
+                            }}
+                            onCancel={() => setNyhedEdit(null)}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 )
               })}
             </tbody>
@@ -6565,6 +6556,69 @@ function TaTraenerePage() {
         </div>
       </div>
     </>
+  )
+}
+
+function NyhedAdgangEditor({ user, alleAfdelinger, onSave, onCancel }) {
+  const [adgang,      setAdgang]      = useState(user.nyhedAfdelinger !== undefined ? 'specifik' : 'standard')
+  const [afdelinger,  setAfdelinger]  = useState(user.nyhedAfdelinger ?? [])
+  const [busy,        setBusy]        = useState(false)
+
+  function toggleAfd(navn) {
+    setAfdelinger(prev => prev.includes(navn) ? prev.filter(n => n !== navn) : [...prev, navn])
+  }
+
+  async function save() {
+    setBusy(true)
+    try {
+      const val = adgang === 'standard' ? deleteField() : afdelinger
+      await updateDoc(doc(db, 'users', user.id), { nyhedAfdelinger: val })
+      onSave({ nyhedAfdelinger: adgang === 'standard' ? undefined : afdelinger })
+    } catch (err) {
+      alert('Kunne ikke gemme: ' + err.message)
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <div>
+      <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 12 }}>
+        Nyheder på hjemmesiden — {user.displayName}
+      </div>
+      <div style={{ display: 'flex', gap: 20, marginBottom: 10 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+          <input type="radio" checked={adgang === 'standard'} onChange={() => setAdgang('standard')} />
+          Standard (egne afdelinger fra Conventus)
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+          <input type="radio" checked={adgang === 'specifik'} onChange={() => setAdgang('specifik')} />
+          Specifik adgang
+        </label>
+      </div>
+      {adgang === 'specifik' && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', paddingLeft: 4, marginBottom: 12 }}>
+          {alleAfdelinger.length === 0
+            ? <span style={{ fontSize: 12, color: 'var(--text3)' }}>Ingen afdelinger fundet</span>
+            : alleAfdelinger.map(navn => (
+                <label key={navn} className={`hold-check-label ${afdelinger.includes(navn) ? 'selected' : ''}`}>
+                  <input type="checkbox" checked={afdelinger.includes(navn)} onChange={() => toggleAfd(navn)} />
+                  {navn}
+                </label>
+              ))
+          }
+          {alleAfdelinger.length > 0 && afdelinger.length === 0 && (
+            <span style={{ fontSize: 11, color: 'var(--text3)', alignSelf: 'center', marginLeft: 4 }}>
+              Ingen afkrydset = blokeret
+            </span>
+          )}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn btn-primary btn-sm" disabled={busy} onClick={save}>
+          {busy ? 'Gemmer…' : 'Gem'}
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={onCancel}>Annuller</button>
+      </div>
+    </div>
   )
 }
 
