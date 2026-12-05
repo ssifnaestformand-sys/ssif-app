@@ -147,8 +147,13 @@ if (!empty($_FILES['billede']) && $_FILES['billede']['error'] === UPLOAD_ERR_OK)
 }
 
 // ── Idraet term-ID via slug-opslag ────────────────────────────────────────────
+// Conventus-navne har præfiks som "07.1 – Floorball" — strip det før opslag
+$afdNorm = mb_strtolower($afdeling, 'UTF-8');
+if (preg_match('/[–\-]\s*(.+)$/u', $afdNorm, $m)) {
+    $afdNorm = trim($m[1]);
+}
 $termId = 0;
-$wpSlug = WP_IDRAET_SLUGS[mb_strtolower($afdeling, 'UTF-8')] ?? null;
+$wpSlug = WP_IDRAET_SLUGS[$afdNorm] ?? null;
 if ($wpSlug) {
     $termRaw = @file_get_contents($WP_BASE . '/idraet?slug=' . rawurlencode($wpSlug), false,
         stream_context_create(['http' => [
@@ -161,8 +166,10 @@ if ($wpSlug) {
 }
 
 // ── Byg WP post-indhold ───────────────────────────────────────────────────────
+// Vis afdeling uden Conventus-præfiks i footeren
+$afdDisplay = preg_match('/[–\-]\s*(.+)$/u', $afdeling, $dm) ? trim($dm[1]) : $afdeling;
 $footerHtml = '<hr><p><em>Skrevet af ' . htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8')
-            . ', ' . htmlspecialchars($afdeling, ENT_QUOTES, 'UTF-8') . '</em></p>';
+            . ', ' . htmlspecialchars($afdDisplay, ENT_QUOTES, 'UTF-8') . '</em></p>';
 $content    = nl2br(htmlspecialchars($tekst, ENT_QUOTES, 'UTF-8')) . $footerHtml;
 
 $wpPayload = [
