@@ -407,7 +407,7 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
     getDoc(doc(db, 'settings', 'hjemmeside'))
       .then(snap => {
         const wpBase = (snap.data()?.wp_url || 'https://sejssvejbaek-if.dk/wp-json/wp/v2').replace(/\/?$/, '')
-        return fetch(`${wpBase}/posts?per_page=3&orderby=date&order=desc&_fields=id,title,date,link`)
+        return fetch(`${wpBase}/posts?per_page=3&orderby=date&order=desc&_embed=wp:term&_fields=id,title,date,link,_links`)
       })
       .then(r => r.ok ? r.json() : [])
       .then(posts => setSenestNyheder(Array.isArray(posts) ? posts : []))
@@ -578,8 +578,9 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {senestNyheder.map(n => {
-              const titel = n.title?.rendered ? n.title.rendered.replace(/&amp;/g, '&').replace(/&#\d+;/g, c => String.fromCharCode(parseInt(c.slice(2, -1)))) : ''
-              const dato = n.date ? new Date(n.date).toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+              const titel    = n.title?.rendered ? n.title.rendered.replace(/&amp;/g, '&').replace(/&#\d+;/g, c => String.fromCharCode(parseInt(c.slice(2, -1)))) : ''
+              const dato     = n.date ? new Date(n.date).toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+              const afdeling = n._embedded?.['wp:term']?.flat().find(t => t.taxonomy === 'idraet')?.name || ''
               return (
                 <a key={n.id} href={n.link} target="_blank" rel="noopener noreferrer" style={{
                   display: 'flex', alignItems: 'center', gap: 12,
@@ -590,7 +591,9 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {titel}
                     </div>
-                    {dato && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{dato}</div>}
+                    <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
+                      {[afdeling, dato].filter(Boolean).join(' · ')}
+                    </div>
                   </div>
                   <span style={{ fontSize: 14, color: 'var(--accent)', flexShrink: 0 }}>→</span>
                 </a>
