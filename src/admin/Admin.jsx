@@ -7696,7 +7696,7 @@ export default function AdminApp() {
 
   function renderPage() {
     // Administration is always superadmin-only
-    if (page === 'users' || page === 'holds_admin') {
+    if (page === 'users' || page === 'holds_admin' || page === 'hjemmeside_admin') {
       if (!userDoc.isAdmin && userDoc.role !== 'admin') {
         return <EmptyState icon="shield" text="Kun Superadmin har adgang til Administration" />
       }
