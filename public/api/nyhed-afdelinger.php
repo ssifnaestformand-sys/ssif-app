@@ -19,11 +19,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
 if ($_SERVER['REQUEST_METHOD'] !== 'GET')     { http_response_code(405); echo json_encode(['error' => 'Kun GET']); exit; }
 
 $auth        = trainer_auth();
+$uid         = $auth['uid'];
 $email       = $auth['email'];
 $conventusId = $auth['conventus_id'];
 $fsToken     = $auth['fsToken'];
 $projectId   = $auth['projectId'];
 $base        = $auth['base'];
+
+// Tjek om admin har sat en eksplicit hvidliste
+$userDoc = fs_get("{$base}/users/{$uid}", $fsToken);
+if (isset($userDoc['fields']['nyhedAfdelinger'])) {
+    $values = $userDoc['fields']['nyhedAfdelinger']['arrayValue']['values'] ?? [];
+    $navne  = array_values(array_filter(array_map(fn($v) => $v['stringValue'] ?? '', $values)));
+    echo json_encode(['ok' => true, 'afdelinger' => $navne], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $lederHolds = get_leder_holds($email, $conventusId, $projectId, $fsToken);
 $afdNavne   = [];

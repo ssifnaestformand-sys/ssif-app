@@ -55,14 +55,6 @@ $fsToken     = $auth['fsToken'];
 $projectId   = $auth['projectId'];
 $base        = $auth['base'];
 
-// ── Tjek nyhedBlokeret ────────────────────────────────────────────────────────
-$userDoc = fs_get("{$base}/users/{$uid}", $fsToken);
-if (($userDoc['fields']['nyhedBlokeret']['booleanValue'] ?? false) === true) {
-    http_response_code(403);
-    echo json_encode(['error' => 'Du har ikke tilladelse til at oprette nyheder']);
-    exit;
-}
-
 // ── Validér input ─────────────────────────────────────────────────────────────
 $title    = strip_tags(trim($_POST['title']    ?? ''));
 $tekst    = strip_tags(trim($_POST['tekst']    ?? ''));
@@ -74,23 +66,40 @@ if (!$afdeling) { http_response_code(400); echo json_encode(['error' => 'Afdelin
 if (mb_strlen($title) > 100)  { http_response_code(400); echo json_encode(['error' => 'Titel må max være 100 tegn']);  exit; }
 if (mb_strlen($tekst) > 5000) { http_response_code(400); echo json_encode(['error' => 'Tekst må max være 5000 tegn']); exit; }
 
-// ── Autorisér: brugeren skal være leder for den valgte afdeling ───────────────
-$lederHolds = get_leder_holds($email, $conventusId, $projectId, $fsToken);
-if (empty($lederHolds)) {
-    http_response_code(403);
-    echo json_encode(['error' => 'Du er ikke registreret som leder på nogen hold']);
-    exit;
-}
+// ── Autorisér ─────────────────────────────────────────────────────────────────
+$userDoc = fs_get("{$base}/users/{$uid}", $fsToken);
 
-$afdelingDoc    = find_afdeling_doc($afdeling, $projectId, $fsToken);
-$conventusAfdId = $afdelingDoc['id'] ?? '';
-$holdIdsForAfd  = $conventusAfdId ? find_hold_ids_for_afdeling($conventusAfdId, $projectId, $fsToken) : [];
-$erLeder        = count(array_intersect(array_keys($lederHolds), $holdIdsForAfd)) > 0;
-
-if (!$erLeder) {
-    http_response_code(403);
-    echo json_encode(['error' => 'Du er ikke leder for denne afdeling']);
-    exit;
+if (isset($userDoc['fields']['nyhedAfdelinger'])) {
+    // Admin har sat en eksplicit hvidliste
+    $values    = $userDoc['fields']['nyhedAfdelinger']['arrayValue']['values'] ?? [];
+    $whitelist = array_values(array_filter(array_map(fn($v) => $v['stringValue'] ?? '', $values)));
+    if (empty($whitelist) || !in_array($afdeling, $whitelist, true)) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Du har ikke tilladelse til at poste nyheder for denne afdeling']);
+        exit;
+    }
+} else {
+    // Standard: tjek nyhedBlokeret (legacy) + lederHolds
+    if (($userDoc['fields']['nyhedBlokeret']['booleanValue'] ?? false) === true) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Du har ikke tilladelse til at oprette nyheder']);
+        exit;
+    }
+    $lederHolds = get_leder_holds($email, $conventusId, $projectId, $fsToken);
+    if (empty($lederHolds)) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Du er ikke registreret som leder på nogen hold']);
+        exit;
+    }
+    $afdelingDoc    = find_afdeling_doc($afdeling, $projectId, $fsToken);
+    $conventusAfdId = $afdelingDoc['id'] ?? '';
+    $holdIdsForAfd  = $conventusAfdId ? find_hold_ids_for_afdeling($conventusAfdId, $projectId, $fsToken) : [];
+    $erLeder        = count(array_intersect(array_keys($lederHolds), $holdIdsForAfd)) > 0;
+    if (!$erLeder) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Du er ikke leder for denne afdeling']);
+        exit;
+    }
 }
 
 // ── WP-auth og base-URL ───────────────────────────────────────────────────────

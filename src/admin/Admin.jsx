@@ -18,7 +18,7 @@ import {
 import {
   collection, query, where, orderBy, limit, startAfter,
   addDoc, updateDoc, deleteDoc, serverTimestamp,
-  doc, getDoc, setDoc, getDocs, Timestamp,
+  doc, getDoc, setDoc, getDocs, Timestamp, deleteField,
 } from 'firebase/firestore'
 import './admin.css'
 
@@ -3174,12 +3174,23 @@ function UsersPage({ authUser, userDoc }) {
     const [type, setType]           = useState((user.isAdmin === true || user.role === 'admin') ? 'superadmin' : 'custom')
     const [perms, setPerms]         = useState(user.permissions ?? BACKOFFICE_PAGES.map(p => p.id))
     const [holdsSel, setHoldsSel]   = useState((user.holds ?? []).map(String))
-    const [supportNotify, setSupportNotify]   = useState(user.supportNotify === true)
-    const [nyhedBlokeret, setNyhedBlokeret]   = useState(user.nyhedBlokeret === true)
-    const [busy, setBusy]           = useState(false)
+    const [supportNotify, setSupportNotify]     = useState(user.supportNotify === true)
+    const [nyhedAdgang, setNyhedAdgang]         = useState(user.nyhedAfdelinger !== undefined ? 'specifik' : 'standard')
+    const [nyhedAfdelinger, setNyhedAfdelinger] = useState(user.nyhedAfdelinger ?? [])
+    const [alleAfdelinger, setAlleAfdelinger]   = useState([])
+    const [busy, setBusy]                       = useState(false)
+
+    useEffect(() => {
+      getDocs(collection(db, 'afdelinger'))
+        .then(snap => setAlleAfdelinger(snap.docs.map(d => d.data().navn).filter(Boolean).sort()))
+        .catch(() => {})
+    }, [])
 
     function togglePerm(id) {
       setPerms(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+    }
+    function toggleNyhedAfd(navn) {
+      setNyhedAfdelinger(prev => prev.includes(navn) ? prev.filter(n => n !== navn) : [...prev, navn])
     }
     function toggleHold(id) {
       const s = String(id)
@@ -3195,9 +3206,10 @@ function UsersPage({ authUser, userDoc }) {
     async function save() {
       setBusy(true)
       try {
+        const nyhedAfd = nyhedAdgang === 'standard' ? deleteField() : nyhedAfdelinger
         const updates = type === 'superadmin'
-          ? { role: 'admin', isAdmin: true, permissions: null, holds: holdsSel, supportNotify, nyhedBlokeret }
-          : { role: 'trainer', isAdmin: false, permissions: perms, holds: holdsSel, supportNotify, nyhedBlokeret }
+          ? { role: 'admin', isAdmin: true, permissions: null, holds: holdsSel, supportNotify, nyhedAfdelinger: nyhedAfd }
+          : { role: 'trainer', isAdmin: false, permissions: perms, holds: holdsSel, supportNotify, nyhedAfdelinger: nyhedAfd }
         await updateDoc(doc(db, 'users', user.id), updates)
         setAllUsers(us => us.map(u => u.id === user.id ? { ...u, ...updates } : u))
         setExpanded(null)
@@ -3287,10 +3299,34 @@ function UsersPage({ authUser, userDoc }) {
         {/* Nyheder */}
         <div style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text2)', letterSpacing: '.5px', marginBottom: 8 }}>Nyheder på hjemmesiden</div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
-            <input type="checkbox" checked={nyhedBlokeret} onChange={e => setNyhedBlokeret(e.target.checked)} />
-            Blokér denne bruger fra at oprette nyheder
-          </label>
+          <div style={{ display: 'flex', gap: 20, marginBottom: 8 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+              <input type="radio" checked={nyhedAdgang === 'standard'} onChange={() => setNyhedAdgang('standard')} />
+              Standard (egne afdelinger fra Conventus)
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+              <input type="radio" checked={nyhedAdgang === 'specifik'} onChange={() => setNyhedAdgang('specifik')} />
+              Specifik adgang
+            </label>
+          </div>
+          {nyhedAdgang === 'specifik' && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', paddingLeft: 4 }}>
+              {alleAfdelinger.length === 0
+                ? <span style={{ fontSize: 12, color: 'var(--text3)' }}>Henter afdelinger…</span>
+                : alleAfdelinger.map(navn => (
+                    <label key={navn} className={`hold-check-label ${nyhedAfdelinger.includes(navn) ? 'selected' : ''}`}>
+                      <input type="checkbox" checked={nyhedAfdelinger.includes(navn)} onChange={() => toggleNyhedAfd(navn)} />
+                      {navn}
+                    </label>
+                  ))
+              }
+              {alleAfdelinger.length > 0 && nyhedAfdelinger.length === 0 && (
+                <span style={{ fontSize: 11, color: 'var(--text3)', alignSelf: 'center', marginLeft: 4 }}>
+                  Ingen afkrydset = blokeret
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>
