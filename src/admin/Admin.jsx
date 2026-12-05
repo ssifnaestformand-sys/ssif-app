@@ -2416,36 +2416,68 @@ function TraenerStatusBadge({ status }) {
   return <span style={{ color: '#aaa', fontWeight: 700, fontSize: 12 }}>⚪ Ikke logget ind</span>
 }
 
-function TraenerRow({ t, borderTop }) {
+function TraenerRow({ t, borderTop, alleAfdelinger }) {
+  const [nyhedOpen, setNyhedOpen] = useState(false)
+  const [nyhedAfd,  setNyhedAfd]  = useState(undefined) // local override after save
+
+  const aktuelNyhedAfd = nyhedAfd !== undefined ? nyhedAfd : t.nyhedAfdelinger
+  const nyhedLabel = aktuelNyhedAfd === undefined
+    ? <span style={{ fontSize: 11, color: '#888' }}>Standard</span>
+    : aktuelNyhedAfd.length === 0
+      ? <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 600 }}>Blokeret</span>
+      : <span style={{ fontSize: 11, color: '#2563eb' }}>{aktuelNyhedAfd.join(', ')}</span>
+
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderTop: borderTop ? '1px solid #f3f4f6' : 'none', flexWrap: 'wrap' }}>
-      <div style={{ flex: '1 1 150px', minWidth: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>{t.name || '–'}</div>
-        <div style={{ fontSize: 11, color: '#888', marginTop: 1 }}>{(t.allEmails || []).join(' · ')}</div>
+    <div style={{ borderTop: borderTop ? '1px solid #f3f4f6' : 'none' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 150px', minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{t.name || '–'}</div>
+          <div style={{ fontSize: 11, color: '#888', marginTop: 1 }}>{(t.allEmails || []).join(' · ')}</div>
+        </div>
+        <div style={{ flex: '1 1 120px', minWidth: 0, fontSize: 12, color: '#666' }}>
+          {t.holdTitles.length > 0 ? t.holdTitles.join(', ') : '–'}
+        </div>
+        <div style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+          <TraenerStatusBadge status={t.status} />
+          {t.status === 'logget_ind' && t.lastSeen && (
+            <span style={{ fontSize: 10, color: '#aaa' }}>{fmtRelative(t.lastSeen)}</span>
+          )}
+        </div>
+        <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+          {nyhedLabel}
+          {t.userId && (
+            <button onClick={() => setNyhedOpen(o => !o)}
+              style={{ padding: '3px 9px', borderRadius: 6, border: '1px solid #ddd', background: '#fff', fontSize: 11, cursor: 'pointer', color: '#444' }}>
+              {nyhedOpen ? 'Luk' : 'Nyheder'}
+            </button>
+          )}
+        </div>
       </div>
-      <div style={{ flex: '1 1 120px', minWidth: 0, fontSize: 12, color: '#666' }}>
-        {t.holdTitles.length > 0 ? t.holdTitles.join(', ') : '–'}
-      </div>
-      <div style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-        <TraenerStatusBadge status={t.status} />
-        {t.status === 'logget_ind' && t.lastSeen && (
-          <span style={{ fontSize: 10, color: '#aaa' }}>{fmtRelative(t.lastSeen)}</span>
-        )}
-      </div>
+      {nyhedOpen && t.userId && (
+        <div style={{ padding: '12px 16px 16px', background: '#f9fafb', borderTop: '1px solid #f3f4f6' }}>
+          <NyhedAdgangEditor
+            user={{ id: t.userId, displayName: t.name, nyhedAfdelinger: aktuelNyhedAfd }}
+            alleAfdelinger={alleAfdelinger}
+            onSave={updates => { setNyhedAfd(updates.nyhedAfdelinger); setNyhedOpen(false) }}
+            onCancel={() => setNyhedOpen(false)}
+          />
+        </div>
+      )}
     </div>
   )
 }
 
 function TraenerOverblikPage() {
-  const [loading,      setLoading]      = useState(true)
-  const [loadKey,      setLoadKey]      = useState(0)
-  const [members,      setMembers]      = useState([])
-  const [users,        setUsers]        = useState([])
-  const [holdMap,      setHoldMap]      = useState({})
-  const [afdMap,       setAfdMap]       = useState({})
-  const [search,       setSearch]       = useState('')
-  const [statusFilter, setStatusFilter] = useState('alle')
-  const [openGroups,   setOpenGroups]   = useState({})
+  const [loading,        setLoading]        = useState(true)
+  const [loadKey,        setLoadKey]        = useState(0)
+  const [members,        setMembers]        = useState([])
+  const [users,          setUsers]          = useState([])
+  const [holdMap,        setHoldMap]        = useState({})
+  const [afdMap,         setAfdMap]         = useState({})
+  const [alleAfdelinger, setAlleAfdelinger] = useState([])
+  const [search,         setSearch]         = useState('')
+  const [statusFilter,   setStatusFilter]   = useState('alle')
+  const [openGroups,     setOpenGroups]     = useState({})
 
   const [loadError, setLoadError] = useState(null)
 
@@ -2468,6 +2500,7 @@ function TraenerOverblikPage() {
         aSnap.docs.forEach(d => { am[d.id] = d.data().navn || d.id })
         setHoldMap(hm)
         setAfdMap(am)
+        setAlleAfdelinger(aSnap.docs.map(d => d.data().navn).filter(Boolean).sort())
         // users-collection kræver isAdmin() — hentes separat så fejl ikke blokerer hele siden
         try {
           const uSnap = await getDocs(collection(db, 'users'))
@@ -2504,12 +2537,14 @@ function TraenerOverblikPage() {
         if (emailToUser[e.toLowerCase()]) { userDoc = emailToUser[e.toLowerCase()]; break }
       }
     }
-    const lastSeen   = m.lastSeen || userDoc?.lastSeen || null
-    const status     = lastSeen ? 'logget_ind' : (!userDoc ? 'ingen' : 'oprettet')
-    const holdIds    = (m.lederHolds || []).map(id => String(id))
-    const holdTitles = holdIds.map(id => holdMap[id]?.titel || `Hold ${id}`)
-    const afdIds     = [...new Set(holdIds.map(id => holdMap[id]?.afdeling_id).filter(Boolean))]
-    return { ...m, userDoc, status, holdIds, holdTitles, afdIds, lastSeen }
+    const lastSeen       = m.lastSeen || userDoc?.lastSeen || null
+    const status         = lastSeen ? 'logget_ind' : (!userDoc ? 'ingen' : 'oprettet')
+    const holdIds        = (m.lederHolds || []).map(id => String(id))
+    const holdTitles     = holdIds.map(id => holdMap[id]?.titel || `Hold ${id}`)
+    const afdIds         = [...new Set(holdIds.map(id => holdMap[id]?.afdeling_id).filter(Boolean))]
+    const userId         = userDoc?.id || null
+    const nyhedAfdelinger = userDoc?.nyhedAfdelinger
+    return { ...m, userDoc, status, holdIds, holdTitles, afdIds, lastSeen, userId, nyhedAfdelinger }
   })
 
   const total     = trainers.length
@@ -2629,7 +2664,7 @@ function TraenerOverblikPage() {
             </button>
             {open && (
               <div style={{ background: '#fff', borderRadius: '0 0 10px 10px', border: '1px solid #e5e7eb', borderTop: 'none' }}>
-                {group.map((t, i) => <TraenerRow key={t.id + afdId} t={t} borderTop={i > 0} />)}
+                {group.map((t, i) => <TraenerRow key={t.id + afdId} t={t} borderTop={i > 0} alleAfdelinger={alleAfdelinger} />)}
               </div>
             )}
           </div>
@@ -2640,7 +2675,7 @@ function TraenerOverblikPage() {
       {!useGroups && filtered.length > 0 && (
         <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', overflow: 'hidden' }}>
           {[...filtered].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'da')).map((t, i) => (
-            <TraenerRow key={t.id} t={t} borderTop={i > 0} />
+            <TraenerRow key={t.id} t={t} borderTop={i > 0} alleAfdelinger={alleAfdelinger} />
           ))}
         </div>
       )}
