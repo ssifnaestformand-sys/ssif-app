@@ -5,7 +5,7 @@ import {
   signInWithCustomToken,
 } from 'firebase/auth'
 import {
-  collection, query, where, orderBy, getDocs, serverTimestamp,
+  collection, query, where, orderBy, getDocs, getDoc, serverTimestamp,
   doc, setDoc, updateDoc,
 } from 'firebase/firestore'
 import { auth, db } from './firebase.js'
@@ -404,7 +404,11 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
   }, [])
 
   useEffect(() => {
-    fetch('https://sejssvejbaek-if.dk/wp-json/wp/v2/posts?per_page=3&orderby=date&order=desc&_fields=id,title,date,link')
+    getDoc(doc(db, 'settings', 'hjemmeside'))
+      .then(snap => {
+        const wpBase = (snap.data()?.wp_url || 'https://sejssvejbaek-if.dk/wp-json/wp/v2').replace(/\/?$/, '')
+        return fetch(`${wpBase}/posts?per_page=3&orderby=date&order=desc&_fields=id,title,date,link`)
+      })
       .then(r => r.ok ? r.json() : [])
       .then(posts => setSenestNyheder(Array.isArray(posts) ? posts : []))
       .catch(() => {})
@@ -537,7 +541,7 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
               <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>📢</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Afdeling</div>
-                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Send til alle forældre</div>
+                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Send til alle forældre eller trænere i afdelingen</div>
               </div>
             </button>
           )}
@@ -4120,10 +4124,9 @@ function AfdelingsUdsendelse({ user, afdelinger, onBack }) {
     }}>
       <button onClick={onBack} style={{
         background: 'none', border: 'none', color: '#fff', cursor: 'pointer',
-        padding: '8px', display: 'flex', alignItems: 'center', flexShrink: 0,
-      }}>
-        <ChevronIcon style={{ transform: 'rotate(180deg)' }} />
-      </button>
+        fontSize: 14, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 5,
+        padding: '0 8px 0 0', flexShrink: 0,
+      }}><BackChevronIcon /> Tilbage</button>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.2 }}>📢 Afdeling</div>
         <div style={{ fontSize: 12, opacity: 0.8, marginTop: 2 }}>{afdeling}</div>
