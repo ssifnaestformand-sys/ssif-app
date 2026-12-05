@@ -5,7 +5,7 @@ import {
   signInWithCustomToken,
 } from 'firebase/auth'
 import {
-  collection, query, where, orderBy, getDocs, serverTimestamp, limit,
+  collection, query, where, orderBy, getDocs, serverTimestamp,
   doc, setDoc, updateDoc,
 } from 'firebase/firestore'
 import { auth, db } from './firebase.js'
@@ -404,8 +404,9 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
   }, [])
 
   useEffect(() => {
-    getDocs(query(collection(db, 'nyheder'), orderBy('createdAt', 'desc'), limit(3)))
-      .then(snap => setSenestNyheder(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
+    fetch('https://sejssvejbaek-if.dk/wp-json/wp/v2/posts?per_page=3&orderby=date&order=desc&_fields=id,title,date,link')
+      .then(r => r.ok ? r.json() : [])
+      .then(posts => setSenestNyheder(Array.isArray(posts) ? posts : []))
       .catch(() => {})
   }, [])
 
@@ -523,6 +524,7 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
                   <span style={{ fontSize: 11, fontWeight: 700, background: 'var(--green)', color: '#fff', borderRadius: 10, padding: '2px 7px' }}>{udlaegBadge}</span>
                 )}
               </div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Indsend og godkend</div>
             </div>
           </button>
 
@@ -533,7 +535,10 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
               display: 'flex', alignItems: 'center', gap: 10,
             }}>
               <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>📢</span>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Afdeling</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Afdeling</div>
+                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Send til alle forældre</div>
+              </div>
             </button>
           )}
 
@@ -543,7 +548,10 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
             display: 'flex', alignItems: 'center', gap: 10,
           }}>
             <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>📰</span>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Nyheder</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Publicér nyhed</div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Til hjemmesiden</div>
+            </div>
           </button>
 
           <button onClick={() => setShowSupport(true)} style={{
@@ -552,7 +560,10 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
             display: 'flex', alignItems: 'center', gap: 10,
           }}>
             <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>🙋</span>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Support</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Support</div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Spørgsmål og hjælp</div>
+            </div>
           </button>
         </div>
 
@@ -563,21 +574,19 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {senestNyheder.map(n => {
-              const afdNavn = n.afdeling ? n.afdeling.replace(/^[\d.]+\s*[–\-]\s*/u, '') : ''
-              const dato = n.createdAt ? new Date(n.createdAt).toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+              const titel = n.title?.rendered ? n.title.rendered.replace(/&amp;/g, '&').replace(/&#\d+;/g, c => String.fromCharCode(parseInt(c.slice(2, -1)))) : ''
+              const dato = n.date ? new Date(n.date).toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
               return (
-                <a key={n.id} href={n.wpUrl} target="_blank" rel="noopener noreferrer" style={{
+                <a key={n.id} href={n.link} target="_blank" rel="noopener noreferrer" style={{
                   display: 'flex', alignItems: 'center', gap: 12,
                   background: 'var(--bg)', border: '1.5px solid var(--border)',
                   borderRadius: 12, padding: '12px 14px', textDecoration: 'none',
                 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {n.title}
+                      {titel}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
-                      {[afdNavn, dato].filter(Boolean).join(' · ')}
-                    </div>
+                    {dato && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{dato}</div>}
                   </div>
                   <span style={{ fontSize: 14, color: 'var(--accent)', flexShrink: 0 }}>→</span>
                 </a>
@@ -585,13 +594,6 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
             })}
           </div>
         )}
-        <button onClick={() => setShowNyheder(true)} style={{
-          marginTop: 8, background: 'none', border: 'none',
-          color: 'var(--accent)', fontSize: 13, fontWeight: 600,
-          cursor: 'pointer', padding: '4px 0', display: 'block',
-        }}>
-          Publicér nyhed →
-        </button>
 
         {/* Hvad kan du i appen? — kompakt, sammenfoldelig */}
         <div style={{ marginTop: 4 }}>
