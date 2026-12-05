@@ -5,7 +5,7 @@ import {
   signInWithCustomToken,
 } from 'firebase/auth'
 import {
-  collection, query, where, orderBy, getDocs, serverTimestamp,
+  collection, query, where, orderBy, getDocs, serverTimestamp, limit,
   doc, setDoc, updateDoc,
 } from 'firebase/firestore'
 import { auth, db } from './firebase.js'
@@ -388,6 +388,7 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
   const [showNyheder,        setShowNyheder]       = useState(false)
   const [udlaegBadge,        setUdlaegBadge]       = useState(0)
   const [afdelingsformandFor, setAfdelingsformandFor] = useState([])
+  const [senestNyheder,       setSenestNyheder]       = useState([])
 
   useEffect(() => {
     user.getIdToken().then(idToken =>
@@ -400,6 +401,12 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
         if (Array.isArray(d.formandFor) && d.formandFor.length > 0) setAfdelingsformandFor(d.formandFor)
       }).catch(() => {})
     )
+  }, [])
+
+  useEffect(() => {
+    getDocs(query(collection(db, 'nyheder'), orderBy('createdAt', 'desc'), limit(3)))
+      .then(snap => setSenestNyheder(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
+      .catch(() => {})
   }, [])
 
   async function handleRefresh() {
@@ -498,83 +505,93 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
           </div>
         )}
 
-        {/* Udlæg BETA */}
-        <div style={{ marginTop: 16 }}>
+        {/* Handlinger — kompakt 2-kolonne grid */}
+        <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, marginTop: 20 }}>Handlinger</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <button onClick={() => setShowUdlaeg(true)} style={{
-            display: 'flex', alignItems: 'center', gap: 12,
-            width: '100%', background: 'var(--bg)', border: '1.5px solid var(--border)',
+            gridColumn: afdelingsformandFor.length === 0 ? '1 / -1' : undefined,
+            background: 'var(--bg)', border: '1.5px solid var(--border)',
             borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
+            display: 'flex', alignItems: 'center', gap: 10,
           }}>
-            <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>🧾</span>
+            <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>🧾</span>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 Udlæg
-                <span style={{
-                  fontSize: 10, fontWeight: 700, background: '#ea8c00', color: '#fff',
-                  borderRadius: 6, padding: '2px 6px', letterSpacing: '0.5px',
-                }}>BETA</span>
+                <span style={{ fontSize: 10, fontWeight: 700, background: '#ea8c00', color: '#fff', borderRadius: 6, padding: '2px 6px' }}>BETA</span>
                 {udlaegBadge > 0 && (
-                  <span style={{
-                    fontSize: 11, fontWeight: 700, background: 'var(--green)', color: '#fff',
-                    borderRadius: 10, padding: '2px 7px', marginLeft: 2,
-                  }}>{udlaegBadge}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, background: 'var(--green)', color: '#fff', borderRadius: 10, padding: '2px 7px' }}>{udlaegBadge}</span>
                 )}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Indsend og godkend udlæg for din afdeling</div>
             </div>
-            <ChevronIcon />
+          </button>
+
+          {afdelingsformandFor.length > 0 && (
+            <button onClick={() => setShowAfdeling(true)} style={{
+              background: 'var(--bg)', border: '1.5px solid var(--border)',
+              borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
+              display: 'flex', alignItems: 'center', gap: 10,
+            }}>
+              <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>📢</span>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Afdeling</div>
+            </button>
+          )}
+
+          <button onClick={() => setShowNyheder(true)} style={{
+            background: 'var(--bg)', border: '1.5px solid var(--border)',
+            borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
+            display: 'flex', alignItems: 'center', gap: 10,
+          }}>
+            <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>📰</span>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Nyheder</div>
+          </button>
+
+          <button onClick={() => setShowSupport(true)} style={{
+            background: 'var(--bg)', border: '1.5px solid var(--border)',
+            borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
+            display: 'flex', alignItems: 'center', gap: 10,
+          }}>
+            <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>🙋</span>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Support</div>
           </button>
         </div>
 
-        {/* Afdeling (kun synlig for afdelingsformænd) */}
-        {afdelingsformandFor.length > 0 && (
-          <div style={{ marginTop: 8 }}>
-            <button onClick={() => setShowAfdeling(true)} style={{
-              display: 'flex', alignItems: 'center', gap: 12,
-              width: '100%', background: 'var(--bg)', border: '1.5px solid var(--border)',
-              borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
-            }}>
-              <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>📢</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Afdeling</div>
-                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Send besked til alle i din afdeling</div>
-              </div>
-              <ChevronIcon />
-            </button>
+        {/* Nyt fra foreningen */}
+        <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, marginTop: 24 }}>Nyt fra foreningen</h2>
+        {senestNyheder.length === 0 ? (
+          <p style={{ fontSize: 13, color: 'var(--text3)', margin: 0 }}>Ingen nyheder endnu.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {senestNyheder.map(n => {
+              const afdNavn = n.afdeling ? n.afdeling.replace(/^[\d.]+\s*[–\-]\s*/u, '') : ''
+              const dato = n.createdAt ? new Date(n.createdAt).toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+              return (
+                <a key={n.id} href={n.wpUrl} target="_blank" rel="noopener noreferrer" style={{
+                  display: 'flex', alignItems: 'center', gap: 12,
+                  background: 'var(--bg)', border: '1.5px solid var(--border)',
+                  borderRadius: 12, padding: '12px 14px', textDecoration: 'none',
+                }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {n.title}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
+                      {[afdNavn, dato].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                  <span style={{ fontSize: 14, color: 'var(--accent)', flexShrink: 0 }}>→</span>
+                </a>
+              )
+            })}
           </div>
         )}
-
-        {/* Nyheder til hjemmesiden */}
-        <div style={{ marginTop: 8 }}>
-          <button onClick={() => setShowNyheder(true)} style={{
-            display: 'flex', alignItems: 'center', gap: 12,
-            width: '100%', background: 'var(--bg)', border: '1.5px solid var(--border)',
-            borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
-          }}>
-            <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>📰</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Nyheder</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Publicér nyheder på hjemmesiden</div>
-            </div>
-            <ChevronIcon />
-          </button>
-        </div>
-
-        {/* Support */}
-        <div style={{ marginTop: 8, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-          <button onClick={() => setShowSupport(true)} style={{
-            display: 'flex', alignItems: 'center', gap: 12,
-            width: '100%', background: 'var(--bg)', border: '1.5px solid var(--border)',
-            borderRadius: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
-          }}>
-            <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>🙋</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Hjælp og support</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Stil et spørgsmål eller se ofte stillede spørgsmål</div>
-            </div>
-            <ChevronIcon />
-          </button>
-        </div>
+        <button onClick={() => setShowNyheder(true)} style={{
+          marginTop: 8, background: 'none', border: 'none',
+          color: 'var(--accent)', fontSize: 13, fontWeight: 600,
+          cursor: 'pointer', padding: '4px 0', display: 'block',
+        }}>
+          Publicér nyhed →
+        </button>
 
         {/* Hvad kan du i appen? — kompakt, sammenfoldelig */}
         <div style={{ marginTop: 4 }}>
