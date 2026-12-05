@@ -40,6 +40,7 @@ foreach ($rows as $row) {
         'wpPostId'  => (int)($f['wpPostId']['integerValue'] ?? 0),
         'wpUrl'     => $f['wpUrl']['stringValue'] ?? '',
         'title'     => $f['title']['stringValue'] ?? '',
+        'tekst'     => $f['tekst']['stringValue'] ?? '',
         'afdeling'  => $f['afdeling']['stringValue'] ?? '',
         'createdAt' => $f['createdAt']['timestampValue'] ?? '',
     ];

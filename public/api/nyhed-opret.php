@@ -183,6 +183,7 @@ $fsId   = fs_create($projectId, $fsToken, 'nyheder', [
     'wpPostId'     => ['integerValue' => (string)$wpPostId],
     'wpUrl'        => ['stringValue'  => $wpUrl],
     'title'        => ['stringValue'  => $title],
+    'tekst'        => ['stringValue'  => $tekst],
     'afdeling'     => ['stringValue'  => $afdeling],
     'oprettetAf'   => ['stringValue'  => $uid],
     'opretterNavn' => ['stringValue'  => $displayName],

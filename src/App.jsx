@@ -3725,7 +3725,7 @@ function NyhedScreen({ user, onBack }) {
   function startRediger(post) {
     setEditPost(post)
     setTitle(post.title)
-    setTekst('')
+    setTekst(post.tekst || '')
     setAfdeling(post.afdeling)
     setBillede(null); setConsent(false)
     setFejl(''); setSucces(null)
