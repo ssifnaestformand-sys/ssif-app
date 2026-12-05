@@ -29,20 +29,23 @@ function get_wp_base(string $base, string $fsToken): string {
     return rtrim($url ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
 }
 
-// idraet-taksonomi-IDs fra sejssvejbaek-if.dk (hentet 2026-12-04)
+// idraet-taksonomi-IDs fra sejssvejbaek-if.dk
+// Nye afdelinger: /wp-json/wp/v2/idraet?slug=<slug>
 const WP_IDRAET = [
-    'fodbold'          => 32,
-    'håndbold'         => 35,
-    'floorball'        => 34,
-    'badminton'        => 36,
-    'kajak'            => 37,
-    'gymnastik'        => 31,
-    'tennis'           => 39,
-    'cykling'          => 40,
-    'volleyball'       => 43,
-    'vinterbadning'    => 42,
-    'motion & fitness' => 41,
     'aktiv om dagen'   => 38,
+    'badminton'        => 36,
+    'byfest'           => 45,
+    'cykling'          => 40,
+    'floorball'        => 34,
+    'fodbold'          => 32,
+    'gymnastik'        => 31,
+    'hovedforening'    => 44,
+    'håndbold'         => 35,
+    'kajak'            => 37,
+    'motion & fitness' => 41,
+    'tennis'           => 39,
+    'vinterbadning'    => 42,
+    'volleyball'       => 43,
 ];
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
