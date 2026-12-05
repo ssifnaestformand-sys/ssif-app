@@ -29,23 +29,23 @@ function get_wp_base(string $base, string $fsToken): string {
     return rtrim($url ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
 }
 
-// idraet-taksonomi-IDs fra sejssvejbaek-if.dk
-// Nye afdelinger: /wp-json/wp/v2/idraet?slug=<slug>
-const WP_IDRAET = [
-    'aktiv om dagen'   => 38,
-    'badminton'        => 36,
-    'byfest'           => 45,
-    'cykling'          => 40,
-    'floorball'        => 34,
-    'fodbold'          => 32,
-    'gymnastik'        => 31,
-    'hovedforening'    => 44,
-    'håndbold'         => 35,
-    'kajak'            => 37,
-    'motion & fitness' => 41,
-    'tennis'           => 39,
-    'vinterbadning'    => 42,
-    'volleyball'       => 43,
+// Afdelingsnavn → WP idraet-slug
+// Nye afdelinger: slå slug op via /wp-json/wp/v2/idraet
+const WP_IDRAET_SLUGS = [
+    'aktiv om dagen'   => 'aktiv-om-dagen',
+    'badminton'        => 'badminton',
+    'byfest'           => 'byfest',
+    'cykling'          => 'cykling',
+    'floorball'        => 'floorball',
+    'fodbold'          => 'fodbold',
+    'gymnastik'        => 'gymnastik',
+    'hovedforening'    => 'hovedforening',
+    'håndbold'         => 'haandbold',
+    'kajak'            => 'kajak',
+    'motion & fitness' => 'motion-fitness',
+    'tennis'           => 'tennis',
+    'vinterbadning'    => 'vinterbadning',
+    'volleyball'       => 'basketvolley',
 ];
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -146,8 +146,19 @@ if (!empty($_FILES['billede']) && $_FILES['billede']['error'] === UPLOAD_ERR_OK)
     $mediaId     = (int)($mediaResult['id'] ?? 0);
 }
 
-// ── Idraet term-ID ────────────────────────────────────────────────────────────
-$termId = WP_IDRAET[mb_strtolower($afdeling, 'UTF-8')] ?? 0;
+// ── Idraet term-ID via slug-opslag ────────────────────────────────────────────
+$termId = 0;
+$wpSlug = WP_IDRAET_SLUGS[mb_strtolower($afdeling, 'UTF-8')] ?? null;
+if ($wpSlug) {
+    $termRaw = @file_get_contents($WP_BASE . '/idraet?slug=' . rawurlencode($wpSlug), false,
+        stream_context_create(['http' => [
+            'header'        => "Authorization: {$wpAuth}\r\n",
+            'timeout'       => 10,
+            'ignore_errors' => true,
+        ]]));
+    $terms  = $termRaw ? json_decode($termRaw, true) : null;
+    $termId = (int)(($terms[0]['id'] ?? 0));
+}
 
 // ── Byg WP post-indhold ───────────────────────────────────────────────────────
 $footerHtml = '<hr><p><em>Skrevet af ' . htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8')
