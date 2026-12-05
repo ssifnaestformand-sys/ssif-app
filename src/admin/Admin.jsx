@@ -7645,18 +7645,49 @@ function TaHoldsPage() {
 
 // ─── HjemmesidePage ──────────────────────────────────────────────────────────
 
+const DEFAULT_IDRAET_MAPPING = [
+  { navn: 'Aktiv om dagen',   termId: 38 },
+  { navn: 'Badminton',        termId: 36 },
+  { navn: 'Byfest',           termId: 45 },
+  { navn: 'Cykling',          termId: 40 },
+  { navn: 'Floorball',        termId: 34 },
+  { navn: 'Fodbold',          termId: 32 },
+  { navn: 'Gymnastik',        termId: 31 },
+  { navn: 'Hovedforening',    termId: 44 },
+  { navn: 'Håndbold',         termId: 35 },
+  { navn: 'Kajak',            termId: 37 },
+  { navn: 'Motion & Fitness', termId: 41 },
+  { navn: 'Tennis',           termId: 39 },
+  { navn: 'Vinterbadning',    termId: 42 },
+  { navn: 'Volleyball',       termId: 43 },
+]
+
 function HjemmesidePage() {
   const [wpUrl,    setWpUrl]    = useState('')
+  const [mapping,  setMapping]  = useState(DEFAULT_IDRAET_MAPPING)
   const [loading,  setLoading]  = useState(true)
   const [saving,   setSaving]   = useState(false)
   const [feedback, setFeedback] = useState(null)
 
   useEffect(() => {
-    getDoc(doc(db, 'settings', 'hjemmeside'))
-      .then(snap => { if (snap.exists()) setWpUrl(snap.data().wp_url ?? '') })
-      .catch(() => {})
-      .finally(() => setLoading(false))
+    getDoc(doc(db, 'settings', 'hjemmeside')).then(snap => {
+      if (!snap.exists()) return
+      const data = snap.data()
+      setWpUrl(data.wp_url ?? '')
+      if (data.idraet_mapping) {
+        const rows = Object.entries(data.idraet_mapping)
+          .map(([navn, termId]) => ({ navn, termId: Number(termId) }))
+          .sort((a, b) => a.navn.localeCompare(b.navn, 'da'))
+        if (rows.length > 0) setMapping(rows)
+      }
+    }).catch(() => {}).finally(() => setLoading(false))
   }, [])
+
+  function updateRow(i, field, val) {
+    setMapping(m => m.map((r, idx) => idx === i ? { ...r, [field]: field === 'termId' ? Number(val) : val } : r))
+  }
+  function addRow()      { setMapping(m => [...m, { navn: '', termId: 0 }]) }
+  function removeRow(i)  { setMapping(m => m.filter((_, idx) => idx !== i)) }
 
   async function handleSave(e) {
     e.preventDefault()
@@ -7664,13 +7695,14 @@ function HjemmesidePage() {
     if (!url) return
     setSaving(true); setFeedback(null)
     try {
-      await setDoc(doc(db, 'settings', 'hjemmeside'), { wp_url: url }, { merge: true })
+      const idraet_mapping = Object.fromEntries(
+        mapping.filter(r => r.navn.trim()).map(r => [r.navn.trim(), r.termId])
+      )
+      await setDoc(doc(db, 'settings', 'hjemmeside'), { wp_url: url, idraet_mapping }, { merge: true })
       setFeedback({ ok: true, msg: 'Gemt.' })
     } catch (err) {
       setFeedback({ ok: false, msg: `Fejl: ${err.message}` })
-    } finally {
-      setSaving(false)
-    }
+    } finally { setSaving(false) }
   }
 
   if (loading) return <div className="page-header"><p>Indlæser…</p></div>
@@ -7680,11 +7712,12 @@ function HjemmesidePage() {
       <div className="page-header">
         <h1 className="page-title">Hjemmeside</h1>
       </div>
-      <div className="card" style={{ maxWidth: 520 }}>
-        <div className="card-header"><strong>WordPress REST API — base-URL</strong></div>
-        <form onSubmit={handleSave} style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div>
-            <label className="form-label">URL til WordPress-site</label>
+
+      <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {/* WP URL */}
+        <div className="card" style={{ maxWidth: 520 }}>
+          <div className="card-header"><strong>WordPress REST API — base-URL</strong></div>
+          <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <input
               className="form-input"
               type="url"
@@ -7692,23 +7725,66 @@ function HjemmesidePage() {
               onChange={e => setWpUrl(e.target.value)}
               placeholder="https://www.sejssvejbaek-if.dk/wp-json/wp/v2"
             />
-            <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6 }}>
+            <p style={{ fontSize: 12, color: 'var(--text3)', margin: 0 }}>
               Staging: <code>https://www.sejssvejbaek-if.dk/stg_b4df5/wp-json/wp/v2</code><br />
               Produktion: <code>https://www.sejssvejbaek-if.dk/wp-json/wp/v2</code>
             </p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button className="btn btn-primary" type="submit" disabled={saving || !wpUrl.trim()}>
-              {saving ? 'Gemmer…' : 'Gem'}
+        </div>
+
+        {/* Idraet mapping */}
+        <div className="card" style={{ maxWidth: 520 }}>
+          <div className="card-header"><strong>Idræt-kategorier (afdeling → WP term-ID)</strong></div>
+          <div style={{ padding: '12px 20px' }}>
+            <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 0, marginBottom: 12 }}>
+              Bruges til at kategorisere nyheder på hjemmesiden. Nye term-IDs kan slås op via
+              <code> /wp-json/wp/v2/idraet</code>.
+            </p>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left', paddingBottom: 6, fontWeight: 600 }}>Afdelingsnavn</th>
+                  <th style={{ textAlign: 'left', paddingBottom: 6, fontWeight: 600, width: 90 }}>Term-ID</th>
+                  <th style={{ width: 32 }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {mapping.map((row, i) => (
+                  <tr key={i}>
+                    <td style={{ paddingBottom: 4, paddingRight: 8 }}>
+                      <input className="form-input" style={{ padding: '4px 8px', fontSize: 13 }}
+                        value={row.navn} onChange={e => updateRow(i, 'navn', e.target.value)} />
+                    </td>
+                    <td style={{ paddingBottom: 4, paddingRight: 8 }}>
+                      <input className="form-input" style={{ padding: '4px 8px', fontSize: 13, width: 80 }}
+                        type="number" min="1" value={row.termId || ''}
+                        onChange={e => updateRow(i, 'termId', e.target.value)} />
+                    </td>
+                    <td style={{ paddingBottom: 4 }}>
+                      <button type="button" onClick={() => removeRow(i)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 16, lineHeight: 1 }}>×</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={addRow} style={{ marginTop: 8 }}>
+              + Tilføj
             </button>
-            {feedback && (
-              <span style={{ fontSize: 13, color: feedback.ok ? 'var(--green)' : 'var(--red)' }}>
-                {feedback.msg}
-              </span>
-            )}
           </div>
-        </form>
-      </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, maxWidth: 520 }}>
+          <button className="btn btn-primary" type="submit" disabled={saving || !wpUrl.trim()}>
+            {saving ? 'Gemmer…' : 'Gem alt'}
+          </button>
+          {feedback && (
+            <span style={{ fontSize: 13, color: feedback.ok ? 'var(--green)' : 'var(--red)' }}>
+              {feedback.msg}
+            </span>
+          )}
+        </div>
+      </form>
     </>
   )
 }

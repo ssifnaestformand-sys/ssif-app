@@ -23,29 +23,27 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST')    { http_response_code(405); echo js
 define('SSIF_INTERNAL', true);
 require_once __DIR__ . '/_wp_credentials.php';
 
-function get_wp_base(string $base, string $fsToken): string {
-    $doc = fs_get("{$base}/settings/hjemmeside", $fsToken);
-    $url = $doc['fields']['wp_url']['stringValue'] ?? '';
-    return rtrim($url ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
+function get_hjemmeside_doc(string $base, string $fsToken): array {
+    return fs_get("{$base}/settings/hjemmeside", $fsToken) ?: [];
 }
 
-// Afdelingsnavn → WP idraet-slug
-// Nye afdelinger: slå slug op via /wp-json/wp/v2/idraet
-const WP_IDRAET_SLUGS = [
-    'aktiv om dagen'   => 'aktiv-om-dagen',
-    'badminton'        => 'badminton',
-    'byfest'           => 'byfest',
-    'cykling'          => 'cykling',
-    'floorball'        => 'floorball',
-    'fodbold'          => 'fodbold',
-    'gymnastik'        => 'gymnastik',
-    'hovedforening'    => 'hovedforening',
-    'håndbold'         => 'haandbold',
-    'kajak'            => 'kajak',
-    'motion & fitness' => 'motion-fitness',
-    'tennis'           => 'tennis',
-    'vinterbadning'    => 'vinterbadning',
-    'volleyball'       => 'basketvolley',
+// Hardkodet fallback: afdelingsnavn (lowercase) → WP idraet term-ID
+// Kan tilsidesættes fra Firestore settings/hjemmeside.idraet_mapping
+const WP_IDRAET_DEFAULT = [
+    'aktiv om dagen'   => 38,
+    'badminton'        => 36,
+    'byfest'           => 45,
+    'cykling'          => 40,
+    'floorball'        => 34,
+    'fodbold'          => 32,
+    'gymnastik'        => 31,
+    'hovedforening'    => 44,
+    'håndbold'         => 35,
+    'kajak'            => 37,
+    'motion & fitness' => 41,
+    'tennis'           => 39,
+    'vinterbadning'    => 42,
+    'volleyball'       => 43,
 ];
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -105,8 +103,10 @@ if (isset($userDoc['fields']['nyhedAfdelinger'])) {
     }
 }
 
-// ── WP-auth og base-URL ───────────────────────────────────────────────────────
-$WP_BASE = get_wp_base($base, $fsToken);
+// ── WP-auth og base-URL (ét Firestore-opslag for URL + idraet-mapping) ────────
+$hjDoc   = get_hjemmeside_doc($base, $fsToken);
+$hjUrl   = $hjDoc['fields']['wp_url']['stringValue'] ?? '';
+$WP_BASE = rtrim($hjUrl ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
 $wpAuth  = 'Basic ' . base64_encode(WP_API_USERNAME . ':' . WP_API_PASSWORD);
 
 // ── Billedupload til WP media library ─────────────────────────────────────────
@@ -146,24 +146,19 @@ if (!empty($_FILES['billede']) && $_FILES['billede']['error'] === UPLOAD_ERR_OK)
     $mediaId     = (int)($mediaResult['id'] ?? 0);
 }
 
-// ── Idraet term-ID via slug-opslag ────────────────────────────────────────────
+// ── Idraet term-ID ────────────────────────────────────────────────────────────
 // Conventus-navne har præfiks som "07.1 – Floorball" — strip det før opslag
 $afdNorm = mb_strtolower($afdeling, 'UTF-8');
 if (preg_match('/[–\-]\s*(.+)$/u', $afdNorm, $m)) {
     $afdNorm = trim($m[1]);
 }
-$termId = 0;
-$wpSlug = WP_IDRAET_SLUGS[$afdNorm] ?? null;
-if ($wpSlug) {
-    $termRaw = @file_get_contents($WP_BASE . '/idraet?slug=' . rawurlencode($wpSlug), false,
-        stream_context_create(['http' => [
-            'header'        => "Authorization: {$wpAuth}\r\n",
-            'timeout'       => 10,
-            'ignore_errors' => true,
-        ]]));
-    $terms  = $termRaw ? json_decode($termRaw, true) : null;
-    $termId = (int)(($terms[0]['id'] ?? 0));
+// Hent mapping fra Firestore (admin kan tilpasse den under Backoffice → Hjemmeside)
+$fsMap   = $hjDoc['fields']['idraet_mapping']['mapValue']['fields'] ?? [];
+$idraetMapping = WP_IDRAET_DEFAULT;
+foreach ($fsMap as $key => $val) {
+    $idraetMapping[mb_strtolower($key, 'UTF-8')] = (int)($val['integerValue'] ?? 0);
 }
+$termId = $idraetMapping[$afdNorm] ?? 0;
 
 // ── Byg WP post-indhold ───────────────────────────────────────────────────────
 // Vis afdeling uden Conventus-præfiks i footeren
