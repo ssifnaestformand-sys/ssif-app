@@ -13,8 +13,8 @@ SetEnv SMS_API_KEY    SMS_API_KEY_PLACEHOLDER
 SetEnv ECONOMIC_APP_SECRET_TOKEN      ECONOMIC_APP_SECRET_TOKEN_PLACEHOLDER
 SetEnv ECONOMIC_AGREEMENT_GRANT_TOKEN ECONOMIC_AGREEMENT_GRANT_TOKEN_PLACEHOLDER
 
-# Beskyt følsomme filer mod direkte HTTP-adgang (Apache 2.4, fix L-3)
-<FilesMatch "(^\.|\.(json|key|pem)$)">
+# Beskyt følsomme filer mod direkte HTTP-adgang (Apache 2.4)
+<FilesMatch "(^\.|\.(json|key|pem)$|^_)">
     Require all denied
 </FilesMatch>
 

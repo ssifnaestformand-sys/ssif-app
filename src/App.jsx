@@ -582,7 +582,7 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
               const dato     = n.date ? new Date(n.date).toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
               const afdeling = n._embedded?.['wp:term']?.flat().find(t => t.taxonomy === 'idraet')?.name || ''
               return (
-                <a key={n.id} href={n.link} target="_blank" rel="noopener noreferrer" style={{
+                <a key={n.id} href={/^https?:\/\//i.test(n.link) ? n.link : '#'} target="_blank" rel="noopener noreferrer" style={{
                   display: 'flex', alignItems: 'center', gap: 12,
                   background: 'var(--bg)', border: '1.5px solid var(--border)',
                   borderRadius: 12, padding: '12px 14px', textDecoration: 'none',

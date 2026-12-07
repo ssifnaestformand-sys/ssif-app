@@ -49,7 +49,8 @@ service cloud.firestore {
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
                 || request.resource.data.role == resource.data.role
                 || request.resource.data.role in ['Член', 'Medlem'])
-            && request.resource.data.get('isAdmin', false) == false);
+            && request.resource.data.get('isAdmin', false) == false
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['nyhedAfdelinger', 'nyhedBlokeret']));
 
       allow delete: if isAdmin();
     }

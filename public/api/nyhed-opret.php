@@ -106,6 +106,11 @@ if (isset($userDoc['fields']['nyhedAfdelinger'])) {
 // ── WP-auth og base-URL (ét Firestore-opslag for URL + idraet-mapping) ────────
 $hjDoc   = get_hjemmeside_doc($base, $fsToken);
 $hjUrl   = $hjDoc['fields']['wp_url']['stringValue'] ?? '';
+if ($hjUrl && !preg_match('#^https?://[a-zA-Z0-9.-]#', $hjUrl)) {
+    http_response_code(500);
+    echo json_encode(['error' => 'Ugyldig WP-URL i konfiguration'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 $WP_BASE = rtrim($hjUrl ?: 'https://sejssvejbaek-if.dk/wp-json/wp/v2', '/');
 $wpAuth  = 'Basic ' . base64_encode(WP_API_USERNAME . ':' . WP_API_PASSWORD);
 
@@ -147,11 +152,9 @@ if (!empty($_FILES['billede']) && $_FILES['billede']['error'] === UPLOAD_ERR_OK)
 }
 
 // ── Idraet term-ID ────────────────────────────────────────────────────────────
-// Conventus-navne har præfiks som "07.1 – Floorball" — strip det før opslag
+// Conventus-navne har præfiks som "07.1 – Floorball" eller "07. GYMNASTIK" — strip det før opslag
 $afdNorm = mb_strtolower($afdeling, 'UTF-8');
-if (preg_match('/[–\-]\s*(.+)$/u', $afdNorm, $m)) {
-    $afdNorm = trim($m[1]);
-}
+$afdNorm = trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $afdNorm));
 // Hent mapping fra Firestore (admin kan tilpasse den under Backoffice → Hjemmeside)
 $fsMap   = $hjDoc['fields']['idraet_mapping']['mapValue']['fields'] ?? [];
 $idraetMapping = WP_IDRAET_DEFAULT;
@@ -162,7 +165,7 @@ $termId = $idraetMapping[$afdNorm] ?? 0;
 
 // ── Byg WP post-indhold ───────────────────────────────────────────────────────
 // Vis afdeling uden Conventus-præfiks i footeren
-$afdDisplay = preg_match('/[–\-]\s*(.+)$/u', $afdeling, $dm) ? trim($dm[1]) : $afdeling;
+$afdDisplay = trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $afdeling)) ?: $afdeling;
 $footerHtml = '<hr><p><em>Skrevet af ' . htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8')
             . ', ' . htmlspecialchars($afdDisplay, ENT_QUOTES, 'UTF-8') . '</em></p>';
 $content    = nl2br(htmlspecialchars($tekst, ENT_QUOTES, 'UTF-8')) . $footerHtml;
@@ -194,11 +197,9 @@ $wpPostId = (int)($wpResult['id'] ?? 0);
 $wpUrl    = $wpResult['link'] ?? '';
 
 if (!$wpPostId) {
-    $wpMsg    = $wpResult['message'] ?? $wpResult['code'] ?? null;
-    $credInfo = 'bruger=' . mb_substr(WP_API_USERNAME, 0, 4) . '… pass=' . mb_strlen(WP_API_PASSWORD) . 'tegn';
-    $debug    = "HTTP {$wpStatus} mod {$WP_BASE}/posts [{$credInfo}] — " . ($wpMsg ? $wpMsg : mb_substr($wpRaw ?: '(tomt svar)', 0, 200));
+    $wpMsg = $wpResult['message'] ?? $wpResult['code'] ?? null;
     http_response_code(502);
-    echo json_encode(['error' => 'Kunne ikke oprette nyhed: ' . $debug], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'Kunne ikke oprette nyhed på hjemmesiden (HTTP ' . $wpStatus . ($wpMsg ? ': ' . $wpMsg : '') . ')'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

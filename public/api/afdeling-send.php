@@ -39,8 +39,10 @@ $besked       = trim($raw['besked']       ?? '');
 if (!$afdeling)                                           { http_response_code(400); echo json_encode(['error' => 'afdeling mangler']);     exit; }
 if (!in_array($modtagertype, ['alle', 'traenere'], true)) { http_response_code(400); echo json_encode(['error' => 'ugyldig modtagertype']); exit; }
 if (!in_array($kanal, ['mail', 'sms', 'begge'], true))   { http_response_code(400); echo json_encode(['error' => 'ugyldig kanal']);        exit; }
-if (!$besked)                                             { http_response_code(400); echo json_encode(['error' => 'besked mangler']);       exit; }
-if (($kanal === 'mail' || $kanal === 'begge') && !$emne) { http_response_code(400); echo json_encode(['error' => 'emne mangler']);         exit; }
+if (!$besked)                                             { http_response_code(400); echo json_encode(['error' => 'besked mangler']);                   exit; }
+if (mb_strlen($besked, 'UTF-8') > 1000)                  { http_response_code(400); echo json_encode(['error' => 'Besked må max være 1000 tegn']);      exit; }
+if (mb_strlen($emne, 'UTF-8') > 200)                     { http_response_code(400); echo json_encode(['error' => 'Emne må max være 200 tegn']);          exit; }
+if (($kanal === 'mail' || $kanal === 'begge') && !$emne) { http_response_code(400); echo json_encode(['error' => 'emne mangler']);                       exit; }
 
 // ── Autorisationstjek ────────────────────────────────────────────────────────
 $configDoc  = fs_get("{$base}/settings/udlaeg_config", $fsToken);
