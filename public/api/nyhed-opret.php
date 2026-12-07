@@ -152,16 +152,28 @@ if (!empty($_FILES['billede']) && $_FILES['billede']['error'] === UPLOAD_ERR_OK)
 }
 
 // ── Idraet term-ID ────────────────────────────────────────────────────────────
-// Conventus-navne har præfiks som "07.1 – Floorball" eller "07. GYMNASTIK" — strip det før opslag
-$afdNorm = mb_strtolower($afdeling, 'UTF-8');
-$afdNorm = trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $afdNorm));
-// Hent mapping fra Firestore (admin kan tilpasse den under Backoffice → Hjemmeside)
-$fsMap   = $hjDoc['fields']['idraet_mapping']['mapValue']['fields'] ?? [];
-$idraetMapping = WP_IDRAET_DEFAULT;
-foreach ($fsMap as $key => $val) {
-    $idraetMapping[mb_strtolower($key, 'UTF-8')] = (int)($val['integerValue'] ?? 0);
+// 1. Eksplicit afdeling-mapping (admin-konfigureret i Backoffice → Hjemmeside)
+$afdExplicitMap = $hjDoc['fields']['afdeling_idraet_mapping']['mapValue']['fields'] ?? [];
+$afdLower = mb_strtolower($afdeling, 'UTF-8');
+$termId = 0;
+foreach ($afdExplicitMap as $key => $val) {
+    if (mb_strtolower($key, 'UTF-8') === $afdLower) {
+        $termId = (int)($val['integerValue'] ?? 0);
+        break;
+    }
 }
-$termId = $idraetMapping[$afdNorm] ?? 0;
+
+// 2. Fallback: strip Conventus-præfiks ("07.1 – Floorball", "07. GYMNASTIK") og slå op
+if (!$termId) {
+    $afdNorm = mb_strtolower($afdeling, 'UTF-8');
+    $afdNorm = trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $afdNorm));
+    $fsMap   = $hjDoc['fields']['idraet_mapping']['mapValue']['fields'] ?? [];
+    $idraetMapping = WP_IDRAET_DEFAULT;
+    foreach ($fsMap as $key => $val) {
+        $idraetMapping[mb_strtolower($key, 'UTF-8')] = (int)($val['integerValue'] ?? 0);
+    }
+    $termId = $idraetMapping[$afdNorm] ?? 0;
+}
 
 // ── Byg WP post-indhold ───────────────────────────────────────────────────────
 // Vis afdeling uden Conventus-præfiks i footeren

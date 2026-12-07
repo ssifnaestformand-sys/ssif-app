@@ -7663,23 +7663,34 @@ const DEFAULT_IDRAET_MAPPING = [
 ]
 
 function HjemmesidePage() {
-  const [wpUrl,    setWpUrl]    = useState('')
-  const [mapping,  setMapping]  = useState(DEFAULT_IDRAET_MAPPING)
-  const [loading,  setLoading]  = useState(true)
-  const [saving,   setSaving]   = useState(false)
-  const [feedback, setFeedback] = useState(null)
+  const [wpUrl,             setWpUrl]             = useState('')
+  const [mapping,           setMapping]           = useState(DEFAULT_IDRAET_MAPPING)
+  const [afdelinger,        setAfdelinger]        = useState([])
+  const [afdelingIdraetMap, setAfdelingIdraetMap] = useState({})
+  const [loading,           setLoading]           = useState(true)
+  const [saving,            setSaving]            = useState(false)
+  const [feedback,          setFeedback]          = useState(null)
 
   useEffect(() => {
-    getDoc(doc(db, 'settings', 'hjemmeside')).then(snap => {
-      if (!snap.exists()) return
-      const data = snap.data()
-      setWpUrl(data.wp_url ?? '')
-      if (data.idraet_mapping) {
-        const rows = Object.entries(data.idraet_mapping)
-          .map(([navn, termId]) => ({ navn, termId: Number(termId) }))
-          .sort((a, b) => a.navn.localeCompare(b.navn, 'da'))
-        if (rows.length > 0) setMapping(rows)
+    Promise.all([
+      getDoc(doc(db, 'settings', 'hjemmeside')),
+      getDocs(collection(db, 'afdelinger')),
+    ]).then(([snap, afdSnap]) => {
+      if (snap.exists()) {
+        const data = snap.data()
+        setWpUrl(data.wp_url ?? '')
+        if (data.idraet_mapping) {
+          const rows = Object.entries(data.idraet_mapping)
+            .map(([navn, termId]) => ({ navn, termId: Number(termId) }))
+            .sort((a, b) => a.navn.localeCompare(b.navn, 'da'))
+          if (rows.length > 0) setMapping(rows)
+        }
+        setAfdelingIdraetMap(data.afdeling_idraet_mapping ?? {})
       }
+      setAfdelinger(
+        afdSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+                   .sort((a, b) => (a.navn || a.id).localeCompare(b.navn || b.id, 'da'))
+      )
     }).catch(() => {}).finally(() => setLoading(false))
   }, [])
 
@@ -7698,7 +7709,10 @@ function HjemmesidePage() {
       const idraet_mapping = Object.fromEntries(
         mapping.filter(r => r.navn.trim()).map(r => [r.navn.trim(), r.termId])
       )
-      await setDoc(doc(db, 'settings', 'hjemmeside'), { wp_url: url, idraet_mapping }, { merge: true })
+      const afdeling_idraet_mapping = Object.fromEntries(
+        Object.entries(afdelingIdraetMap).filter(([, v]) => Number(v) > 0)
+      )
+      await setDoc(doc(db, 'settings', 'hjemmeside'), { wp_url: url, idraet_mapping, afdeling_idraet_mapping }, { merge: true })
       setFeedback({ ok: true, msg: 'Gemt.' })
     } catch (err) {
       setFeedback({ ok: false, msg: `Fejl: ${err.message}` })
@@ -7771,6 +7785,54 @@ function HjemmesidePage() {
             <button type="button" className="btn btn-ghost btn-sm" onClick={addRow} style={{ marginTop: 8 }}>
               + Tilføj
             </button>
+          </div>
+        </div>
+
+        {/* Eksplicit afdeling → idræt-kobling */}
+        <div className="card" style={{ maxWidth: 520 }}>
+          <div className="card-header"><strong>Afdeling → Idræt-kobling (eksplicit)</strong></div>
+          <div style={{ padding: '12px 20px' }}>
+            <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 0, marginBottom: 12 }}>
+              Til afdelinger med komplekse navne som "Fodbold Ungdom – Sæson 2024-2025".
+              Vælg "Automatisk" for at bruge navne-matching.
+            </p>
+            {afdelinger.length === 0 ? (
+              <p style={{ fontSize: 13, color: 'var(--text3)' }}>Ingen afdelinger fundet.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', paddingBottom: 6, fontWeight: 600 }}>Afdeling (Conventus)</th>
+                    <th style={{ textAlign: 'left', paddingBottom: 6, fontWeight: 600, width: 160 }}>Idræt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {afdelinger.map(afd => (
+                    <tr key={afd.id}>
+                      <td style={{ paddingBottom: 6, paddingRight: 10, fontSize: 12, color: 'var(--text2)' }}>
+                        {afd.navn || afd.id}
+                      </td>
+                      <td style={{ paddingBottom: 6 }}>
+                        <select
+                          className="form-input"
+                          style={{ padding: '4px 8px', fontSize: 12, width: '100%' }}
+                          value={afdelingIdraetMap[afd.navn] ?? 0}
+                          onChange={e => setAfdelingIdraetMap(m => ({
+                            ...m,
+                            [afd.navn]: Number(e.target.value),
+                          }))}
+                        >
+                          <option value={0}>Automatisk</option>
+                          {DEFAULT_IDRAET_MAPPING.map(t => (
+                            <option key={t.termId} value={t.termId}>{t.navn}</option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
 
