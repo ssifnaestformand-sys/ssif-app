@@ -8459,7 +8459,34 @@ function UdlaegKonfig({ authUser }) {
           <SearchCombobox value={hbEmail} onChange={setHbEmail} options={ledere} placeholder="Vælg HB-formand…" />
         </div>
         <LabelInput label="Beløbsgrænse for HB-godkendelse (kr.)" value={graense} onChange={setGraense} type="number" placeholder="100000" />
-        <LabelInput label="e-conomic journal-nummer" value={journalNr} onChange={setJournalNr} type="number" placeholder="F.eks. 5" />
+        <div>
+          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 4 }}>e-conomic journal-nummer</label>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="number" value={journalNr} onChange={e => setJournalNr(e.target.value)}
+              placeholder="F.eks. 5" style={{ width: 100, padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 7, fontSize: 14, background: 'var(--bg)', color: 'var(--text)' }} />
+            <button type="button" onClick={loadJournals} disabled={journalsLoading} style={{
+              padding: '7px 12px', border: '1px solid var(--border)', borderRadius: 7,
+              background: 'var(--bg)', fontSize: 13, cursor: 'pointer', color: 'var(--text)',
+              opacity: journalsLoading ? 0.5 : 1,
+            }}>{journalsLoading ? 'Henter…' : 'Vis tilgængelige'}</button>
+          </div>
+          {journalsError && <p style={{ color: 'var(--red)', fontSize: 13, marginTop: 6 }}>{journalsError}</p>}
+          {journals.length > 0 && (
+            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {journals.map(j => (
+                <button key={j.nr} type="button" onClick={() => setJournalNr(String(j.nr))} style={{
+                  padding: '4px 10px', borderRadius: 6, fontSize: 12, cursor: 'pointer',
+                  background: String(j.nr) === journalNr ? 'var(--green)' : 'var(--bg)',
+                  color: String(j.nr) === journalNr ? '#fff' : 'var(--text)',
+                  border: `1px solid ${String(j.nr) === journalNr ? 'var(--green)' : 'var(--border)'}`,
+                  fontWeight: String(j.nr) === journalNr ? 700 : 400,
+                }}>
+                  {j.nr} — {j.navn}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div>
           <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text3)', display: 'block', marginBottom: 8 }}>e-conomic bogføringtype</label>
           <div style={{ display: 'flex', gap: 20 }}>
