@@ -2,11 +2,68 @@ import { useState, useEffect, useRef } from 'react'
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth'
 import {
   doc, collection, query, where, orderBy, limit,
-  onSnapshot, getDocs, Timestamp,
+  onSnapshot, getDocs, getDoc, Timestamp,
 } from 'firebase/firestore'
 import { auth, db } from '../firebase.js'
 
 const REFRESH_INTERVAL_MS = 30 * 60 * 1000
+
+// ── WP-nyheder: idræt-farver og hjælpere ─────────────────────────────────────
+
+const IDRAET_COLORS = {
+  'fodbold':          '#4ade80',
+  'aktiv om dagen':   '#60a5fa',
+  'håndbold':         '#f59e0b',
+  'floorball':        '#c084fc',
+  'badminton':        '#f97316',
+  'gymnastik':        '#ec4899',
+  'kajak':            '#06b6d4',
+  'cykling':          '#84cc16',
+  'tennis':           '#facc15',
+  'vinterbadning':    '#67e8f9',
+  'volleyball':       '#a78bfa',
+  'motion & fitness': '#fb923c',
+  'byfest':           '#f43f5e',
+}
+
+function stripHtml(html) {
+  if (!html) return ''
+  const tmp = document.createElement('div')
+  tmp.innerHTML = html
+  return (tmp.textContent || tmp.innerText || '').trim()
+}
+
+function mapWpPost(post) {
+  const termName = post._embedded?.['wp:term']?.[0]?.[0]?.name || ''
+  const color    = IDRAET_COLORS[termName.toLowerCase()] || '#4ade80'
+  const imgSizes = post._embedded?.['wp:featuredmedia']?.[0]?.media_details?.sizes
+  const imageUrl = imgSizes?.medium?.source_url
+    || imgSizes?.thumbnail?.source_url
+    || post._embedded?.['wp:featuredmedia']?.[0]?.source_url
+    || null
+  return {
+    id:            post.id,
+    title:         stripHtml(post.title?.rendered),
+    excerpt:       stripHtml(post.excerpt?.rendered),
+    imageUrl,
+    category:      termName,
+    categoryColor: color,
+  }
+}
+
+function findNewsIdraetId(cfg) {
+  for (const slide of cfg?.slides || []) {
+    for (const block of slide.blocks || []) {
+      if (block.type === 'news' && block.idraetId) return block.idraetId
+    }
+    for (const zone of slide.zones || []) {
+      for (const block of zone.blocks || []) {
+        if (block.type === 'news' && block.idraetId) return block.idraetId
+      }
+    }
+  }
+  return null
+}
 
 // ── Vejr-konstanter (WMO weather codes) ───────────────────────────────────────
 
@@ -616,6 +673,7 @@ export default function Infoscreen() {
   const intervalRef    = useRef(null)
   const lastVersionRef = useRef(Symbol('init'))
   const refreshTimer   = useRef(null)
+  const wpBaseRef      = useRef('')
 
   // ── Anonym login ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -632,24 +690,42 @@ export default function Infoscreen() {
     return () => clearInterval(id)
   }, [])
 
-  // ── Fetch events + news med getDocs ──────────────────────────────────────────
+  // ── Fetch events (Firestore) + nyheder (WP REST API) ────────────────────────
   async function fetchContent(cfg) {
     if (!cfg) return
     try {
       const nowTs = Timestamp.fromDate(new Date())
       const cutTs = Timestamp.fromDate(new Date(Date.now() + 21 * 24 * 60 * 60 * 1000))
-      const [evSnap, newsSnap] = await Promise.all([
-        getDocs(query(collection(db, 'events'), where('start', '>=', nowTs), where('start', '<=', cutTs), orderBy('start'), limit(20))),
-        getDocs(query(collection(db, 'news'), orderBy('createdAt', 'desc'), limit(6))),
-      ])
+      const evSnap = await getDocs(query(
+        collection(db, 'events'),
+        where('start', '>=', nowTs),
+        where('start', '<=', cutTs),
+        orderBy('start'),
+        limit(20),
+      ))
       setEvents(evSnap.docs.map(d => ({ id: d.id, ...d.data() })))
-      setNews(newsSnap.docs.map(d => ({ id: d.id, ...d.data() })))
+    } catch (_) {}
+
+    const base = wpBaseRef.current
+    if (!base) return
+    try {
+      const idraetId = findNewsIdraetId(cfg)
+      const url = `${base}/posts?per_page=6&orderby=date&order=desc&_embed=wp:term,wp:featuredmedia`
+        + (idraetId ? `&idraet=${idraetId}` : '')
+      const r = await fetch(url)
+      if (r.ok) {
+        const posts = await r.json()
+        setNews(Array.isArray(posts) ? posts.map(mapWpPost) : [])
+      }
     } catch (_) {}
   }
 
   // ── Config onSnapshot — trigger fetchContent ved ny contentVersion ─────────
   useEffect(() => {
     if (!ready || !screenId) return
+    getDoc(doc(db, 'settings', 'hjemmeside'))
+      .then(snap => { wpBaseRef.current = (snap.data()?.wp_url || '').replace(/\/?$/, '') })
+      .catch(() => {})
     const unsub = onSnapshot(doc(db, 'infoscreens', screenId), snap => {
       const raw  = snap.exists() ? { id: snap.id, ...snap.data() } : null
       const data = normalizeConfig(raw)
