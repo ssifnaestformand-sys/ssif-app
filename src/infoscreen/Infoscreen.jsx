@@ -639,10 +639,10 @@ export default function Infoscreen() {
       const nowTs = Timestamp.fromDate(new Date())
       const cutTs = Timestamp.fromDate(new Date(Date.now() + 21 * 24 * 60 * 60 * 1000))
       const [evSnap, newsSnap] = await Promise.all([
-        getDocs(query(collection(db, 'events'), where('start', '>=', nowTs), where('start', '<=', cutTs), orderBy('start'), limit(50))),
+        getDocs(query(collection(db, 'events'), where('start', '>=', nowTs), where('start', '<=', cutTs), orderBy('start'), limit(20))),
         getDocs(query(collection(db, 'news'), orderBy('createdAt', 'desc'), limit(6))),
       ])
-      setEvents(evSnap.docs.map(d => ({ id: d.id, ...d.data() })).slice(0, 20))
+      setEvents(evSnap.docs.map(d => ({ id: d.id, ...d.data() })))
       setNews(newsSnap.docs.map(d => ({ id: d.id, ...d.data() })))
     } catch (_) {}
   }
