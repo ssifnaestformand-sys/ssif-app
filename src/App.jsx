@@ -4077,6 +4077,7 @@ function NyhedScreen({ user, onBack }) {
 
 function WebsiteEventScreen({ user, onBack }) {
   const [afdelinger,  setAfdelinger]  = useState([])
+  const [wpBase,      setWpBase]      = useState('')
   const [mineEvents,  setMineEvents]  = useState([])
   const [loading,     setLoading]     = useState(true)
   const [visForm,     setVisForm]     = useState(false)
@@ -4105,6 +4106,9 @@ function WebsiteEventScreen({ user, onBack }) {
         .then(d => { if (d.ok && d.afdelinger.length > 0) setAfdelinger(d.afdelinger) })
         .catch(() => {})
     )
+    getDoc(doc(db, 'settings', 'hjemmeside'))
+      .then(snap => setWpBase((snap.data()?.wp_url || '').replace(/\/?$/, '')))
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -4122,17 +4126,7 @@ function WebsiteEventScreen({ user, onBack }) {
     setLoading(false)
   }
 
-  function startOpret() {
-    setEditEvent(null)
-    setTitle(''); setDato(''); setSlut(''); setTidspunkt('')
-    setSted(''); setLink(''); setBeskrivelse('')
-    setAfdeling(afdelinger[0] || '')
-    setBillede(null); setConsent(false)
-    setFejl(''); setSucces(null)
-    setVisForm(true)
-  }
-
-  function startRediger(ev) {
+  async function startRediger(ev) {
     setEditEvent(ev)
     setTitle(ev.title)
     setDato(ev.dato || '')
@@ -4140,6 +4134,37 @@ function WebsiteEventScreen({ user, onBack }) {
     setTidspunkt(''); setSted(''); setLink(''); setBeskrivelse('')
     setBillede(null); setConsent(false)
     setFejl('')
+    setVisForm(true)
+    // Hent aktuelle data fra WP (kræver show_in_rest på meta-felterne)
+    if (wpBase && ev.wpPostId) {
+      try {
+        const r = await fetch(`${wpBase}/ssif_event/${ev.wpPostId}?_fields=title,content,meta`)
+        const d = await r.json()
+        if (d.meta) {
+          if (d.meta.ssif_tid)  setTidspunkt(d.meta.ssif_tid)
+          if (d.meta.ssif_sted) setSted(d.meta.ssif_sted)
+          if (d.meta.ssif_link) setLink(d.meta.ssif_link)
+        }
+        if (d.content?.rendered) {
+          const noFooter = d.content.rendered.replace(/<hr\s*\/?>[^]*$/i, '').trim()
+          if (noFooter) {
+            const tmp = document.createElement('div')
+            tmp.innerHTML = noFooter
+            const plain = (tmp.innerText || tmp.textContent || '').trim()
+            if (plain) setBeskrivelse(plain)
+          }
+        }
+      } catch {}
+    }
+  }
+
+  function startOpret() {
+    setEditEvent(null)
+    setTitle(''); setDato(''); setSlut(''); setTidspunkt('')
+    setSted(''); setLink(''); setBeskrivelse('')
+    setAfdeling(afdelinger[0] || '')
+    setBillede(null); setConsent(false)
+    setFejl(''); setSucces(null)
     setVisForm(true)
   }
 
