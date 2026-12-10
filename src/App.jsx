@@ -4076,10 +4076,15 @@ function NyhedScreen({ user, onBack }) {
 // ── WebsiteEventScreen ────────────────────────────────────────────────────────
 
 function WebsiteEventScreen({ user, onBack }) {
-  const [afdelinger, setAfdelinger] = useState([])
-  const [busy,       setBusy]       = useState(false)
-  const [fejl,       setFejl]       = useState('')
-  const [succes,     setSucces]     = useState(null) // { wpUrl, title }
+  const [afdelinger,  setAfdelinger]  = useState([])
+  const [mineEvents,  setMineEvents]  = useState([])
+  const [loading,     setLoading]     = useState(true)
+  const [visForm,     setVisForm]     = useState(false)
+  const [editEvent,   setEditEvent]   = useState(null) // null = opret, object = rediger
+  const [sletId,      setSletId]      = useState(null)
+  const [busy,        setBusy]        = useState(false)
+  const [fejl,        setFejl]        = useState('')
+  const [succes,      setSucces]      = useState(null) // { wpUrl, title }
 
   const [title,       setTitle]       = useState('')
   const [afdeling,    setAfdeling]    = useState('')
@@ -4093,6 +4098,7 @@ function WebsiteEventScreen({ user, onBack }) {
   const [consent,     setConsent]     = useState(false)
 
   useEffect(() => {
+    hentMine()
     user.getIdToken().then(token =>
       fetch('/api/nyhed-afdelinger.php', { headers: { Authorization: `Bearer ${token}` } })
         .then(r => r.json())
@@ -4105,33 +4111,79 @@ function WebsiteEventScreen({ user, onBack }) {
     if (afdelinger.length > 0 && !afdeling) setAfdeling(afdelinger[0])
   }, [afdelinger])
 
+  async function hentMine() {
+    setLoading(true)
+    try {
+      const token = await user.getIdToken()
+      const r = await fetch('/api/event-mine.php', { headers: { Authorization: `Bearer ${token}` } })
+      const d = await r.json()
+      if (d.ok) setMineEvents(d.events || [])
+    } catch {}
+    setLoading(false)
+  }
+
+  function startOpret() {
+    setEditEvent(null)
+    setTitle(''); setDato(''); setSlut(''); setTidspunkt('')
+    setSted(''); setLink(''); setBeskrivelse('')
+    setAfdeling(afdelinger[0] || '')
+    setBillede(null); setConsent(false)
+    setFejl(''); setSucces(null)
+    setVisForm(true)
+  }
+
+  function startRediger(ev) {
+    setEditEvent(ev)
+    setTitle(ev.title)
+    setDato(ev.dato || '')
+    setSlut(ev.slut || '')
+    setTidspunkt(''); setSted(''); setLink(''); setBeskrivelse('')
+    setBillede(null); setConsent(false)
+    setFejl('')
+    setVisForm(true)
+  }
+
   async function handleIndsend(e) {
     e.preventDefault()
-    if (billede && !consent) { setFejl('Du skal bekræfte fotosamtykke'); return }
+    if (!editEvent && billede && !consent) { setFejl('Du skal bekræfte fotosamtykke'); return }
     setBusy(true); setFejl('')
     try {
       const token = await user.getIdToken()
-      const fd = new FormData()
-      fd.append('title', title)
-      fd.append('afdeling', afdeling)
-      fd.append('dato', dato)
-      if (slut)        fd.append('slut', slut)
-      if (tidspunkt)   fd.append('tidspunkt', tidspunkt)
-      if (sted)        fd.append('sted', sted)
-      if (link)        fd.append('link', link)
-      if (beskrivelse) fd.append('beskrivelse', beskrivelse)
-      if (billede) {
-        const skaleret = await skalerBillede(billede)
-        fd.append('billede', skaleret, 'billede.jpg')
+      if (editEvent) {
+        const r = await fetch('/api/event-rediger.php', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fsId: editEvent.fsId, title, dato, slut, tidspunkt, sted, link, beskrivelse }),
+        })
+        const d = await r.json()
+        if (!r.ok || d.error) throw new Error(d.error || 'Fejl')
+        setVisForm(false)
+        hentMine()
+      } else {
+        const fd = new FormData()
+        fd.append('title', title)
+        fd.append('afdeling', afdeling)
+        fd.append('dato', dato)
+        if (slut)        fd.append('slut', slut)
+        if (tidspunkt)   fd.append('tidspunkt', tidspunkt)
+        if (sted)        fd.append('sted', sted)
+        if (link)        fd.append('link', link)
+        if (beskrivelse) fd.append('beskrivelse', beskrivelse)
+        if (billede) {
+          const skaleret = await skalerBillede(billede)
+          fd.append('billede', skaleret, 'billede.jpg')
+        }
+        const r = await fetch('/api/event-opret.php', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: fd,
+        })
+        const d = await r.json()
+        if (!r.ok || d.error) throw new Error(d.error || 'Fejl')
+        setSucces({ wpUrl: d.wpUrl, title })
+        setVisForm(false)
+        hentMine()
       }
-      const r = await fetch('/api/event-opret.php', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: fd,
-      })
-      const d = await r.json()
-      if (!r.ok || d.error) throw new Error(d.error || 'Fejl')
-      setSucces({ wpUrl: d.wpUrl, title })
     } catch (err) {
       setFejl(err.message)
     } finally {
@@ -4139,8 +4191,29 @@ function WebsiteEventScreen({ user, onBack }) {
     }
   }
 
-  // ── Succes ──────────────────────────────────────────────────────────────────
-  if (succes) {
+  async function handleSlet(fsId) {
+    setBusy(true); setFejl('')
+    try {
+      const token = await user.getIdToken()
+      const r = await fetch('/api/event-slet.php', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fsId }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.error) throw new Error(d.error || 'Fejl')
+      setSletId(null)
+      hentMine()
+    } catch (err) {
+      setFejl(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // ── Formular (opret eller rediger) ───────────────────────────────────────────
+  if (visForm) {
+    const erRediger = !!editEvent
     return (
       <div className="screen">
         <header style={{
@@ -4149,32 +4222,112 @@ function WebsiteEventScreen({ user, onBack }) {
           paddingBottom: 14, paddingLeft: 16, paddingRight: 14,
           display: 'flex', alignItems: 'center', gap: 10,
         }}>
-          <button onClick={onBack} style={{
+          <button onClick={() => setVisForm(false)} style={{
             background: 'none', border: 'none', color: '#fff', cursor: 'pointer',
             fontSize: 14, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 5, padding: '0 8px 0 0',
           }}><BackChevronIcon /> Tilbage</button>
-          <span style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>Begivenhed publiceret</span>
+          <span style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>
+            {erRediger ? 'Rediger begivenhed' : 'Publicér begivenhed'}
+          </span>
+          <span style={{ fontSize: 10, fontWeight: 700, background: '#ea8c00', color: '#fff', borderRadius: 6, padding: '3px 7px', flexShrink: 0 }}>BETA</span>
         </header>
-        <main style={{ padding: '32px 16px', maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-          <div style={{ fontSize: 48, marginBottom: 12 }}>✅</div>
-          <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>{succes.title}</h2>
-          <p style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 20 }}>Begivenheden er oprettet på hjemmesiden.</p>
-          {succes.wpUrl && (
-            <a href={/^https?:\/\//i.test(succes.wpUrl) ? succes.wpUrl : '#'} target="_blank" rel="noreferrer"
-              style={{ fontSize: 14, color: 'var(--green)', fontWeight: 600, display: 'block', marginBottom: 20 }}>
-              Se begivenheden på hjemmesiden →
-            </a>
+        <main style={{ padding: '20px 16px', maxWidth: 600, margin: '0 auto', width: '100%' }}>
+          {!erRediger && (
+            <div style={{ background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '12px 14px', marginBottom: 20, fontSize: 13, color: 'var(--text2)', lineHeight: 1.6 }}>
+              <strong style={{ color: 'var(--text)' }}>Hvad er dette til?</strong><br />
+              Stævner, åbne arrangementer, generalforsamlinger, turneringer og lignende begivenheder
+              der skal vises på hjemmesiden under din afdelings side. Begivenheden forsvinder automatisk
+              efter datoen. Brug <em>ikke</em> dette til interne holdbegivenheder — opret dem fra holdets side i stedet.
+            </div>
           )}
-          <button className="btn btn-primary" onClick={() => {
-            setSucces(null); setTitle(''); setDato(''); setSlut(''); setTidspunkt('');
-            setSted(''); setLink(''); setBeskrivelse(''); setBillede(null); setConsent(false)
-          }}>Opret endnu en</button>
+          <form onSubmit={handleIndsend} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Overskrift</label>
+              <input className="form-input" value={title} onChange={e => setTitle(e.target.value)}
+                placeholder="Kort og præcis overskrift" maxLength={100} required style={{ width: '100%' }} />
+            </div>
+
+            {!erRediger && afdelinger.length > 1 && (
+              <div>
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Afdeling</label>
+                <select className="form-input" value={afdeling} onChange={e => setAfdeling(e.target.value)} style={{ width: '100%' }}>
+                  {afdelinger.map(a => <option key={a} value={a}>{a}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div>
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Dato <span style={{ color: 'var(--red)', fontWeight: 400 }}>*</span></label>
+                <input className="form-input" type="date" value={dato} onChange={e => setDato(e.target.value)} required style={{ width: '100%' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Slutdato <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
+                <input className="form-input" type="date" value={slut} onChange={e => setSlut(e.target.value)} style={{ width: '100%' }} />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Tidspunkt <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
+              <input className="form-input" value={tidspunkt} onChange={e => setTidspunkt(e.target.value)}
+                placeholder="fx 10.00–15.00" maxLength={50} style={{ width: '100%' }} />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Sted <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
+              <input className="form-input" value={sted} onChange={e => setSted(e.target.value)}
+                placeholder="fx SSIF-hallen, Viborgvej 100" maxLength={100} style={{ width: '100%' }} />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Tilmeldingslink <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
+              <input className="form-input" type="url" value={link} onChange={e => setLink(e.target.value)}
+                placeholder="https://…" style={{ width: '100%' }} />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Beskrivelse <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
+              <textarea className="form-input" value={beskrivelse} onChange={e => setBeskrivelse(e.target.value)}
+                placeholder="Uddybende information om begivenheden…" maxLength={5000} rows={5}
+                style={{ width: '100%', resize: 'vertical' }} />
+              <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'right', marginTop: 2 }}>{beskrivelse.length}/5000</div>
+            </div>
+
+            {!erRediger && (
+              <div>
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>
+                  Billede <span style={{ fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span>
+                </label>
+                <input type="file" accept="image/*"
+                  onChange={e => { setBillede(e.target.files[0] || null); setConsent(false) }}
+                  style={{ fontSize: 13 }} />
+                {billede && (
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} style={{ marginTop: 2, flexShrink: 0 }} />
+                    <span style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
+                      Jeg bekræfter, at alle afbildede personer har givet samtykke til offentliggørelse af billedet på klubbens hjemmeside.
+                    </span>
+                  </label>
+                )}
+              </div>
+            )}
+
+            {fejl && (
+              <div style={{ background: 'var(--red-bg, #fff0f0)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', fontSize: 13, color: 'var(--red)' }}>
+                {fejl}
+              </div>
+            )}
+
+            <button type="submit" className="btn btn-primary" disabled={busy} style={{ marginTop: 4 }}>
+              {busy ? 'Gemmer…' : erRediger ? 'Gem ændringer' : 'Publicér begivenhed'}
+            </button>
+          </form>
         </main>
       </div>
     )
   }
 
-  // ── Formular ─────────────────────────────────────────────────────────────────
+  // ── Oversigt ─────────────────────────────────────────────────────────────────
   return (
     <div className="screen">
       <header style={{
@@ -4187,98 +4340,84 @@ function WebsiteEventScreen({ user, onBack }) {
           background: 'none', border: 'none', color: '#fff', cursor: 'pointer',
           fontSize: 14, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 5, padding: '0 8px 0 0',
         }}><BackChevronIcon /> Tilbage</button>
-        <span style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>Publicér begivenhed</span>
+        <span style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>Begivenheder</span>
         <span style={{ fontSize: 10, fontWeight: 700, background: '#ea8c00', color: '#fff', borderRadius: 6, padding: '3px 7px', flexShrink: 0 }}>BETA</span>
       </header>
+
       <main style={{ padding: '20px 16px', maxWidth: 600, margin: '0 auto', width: '100%' }}>
-
-        <div style={{ background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '12px 14px', marginBottom: 20, fontSize: 13, color: 'var(--text2)', lineHeight: 1.6 }}>
-          <strong style={{ color: 'var(--text)' }}>Hvad er dette til?</strong><br />
-          Stævner, åbne arrangementer, generalforsamlinger, turneringer og lignende begivenheder
-          der skal vises på hjemmesiden under din afdelings side. Begivenheden forsvinder automatisk
-          efter datoen. Brug <em>ikke</em> dette til interne holdbegivenheder — opret dem fra holdets side i stedet.
-        </div>
-
-        <form onSubmit={handleIndsend} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Overskrift</label>
-            <input className="form-input" value={title} onChange={e => setTitle(e.target.value)}
-              placeholder="Kort og præcis overskrift" maxLength={100} required style={{ width: '100%' }} />
-          </div>
-
-          {afdelinger.length > 1 && (
-            <div>
-              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Afdeling</label>
-              <select className="form-input" value={afdeling} onChange={e => setAfdeling(e.target.value)} style={{ width: '100%' }}>
-                {afdelinger.map(a => <option key={a} value={a}>{a}</option>)}
-              </select>
-            </div>
-          )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <div>
-              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Dato <span style={{ color: 'var(--red)', fontWeight: 400 }}>*</span></label>
-              <input className="form-input" type="date" value={dato} onChange={e => setDato(e.target.value)} required style={{ width: '100%' }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Slutdato <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
-              <input className="form-input" type="date" value={slut} onChange={e => setSlut(e.target.value)} style={{ width: '100%' }} />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Tidspunkt <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
-            <input className="form-input" value={tidspunkt} onChange={e => setTidspunkt(e.target.value)}
-              placeholder="fx 10.00–15.00" maxLength={50} style={{ width: '100%' }} />
-          </div>
-
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Sted <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
-            <input className="form-input" value={sted} onChange={e => setSted(e.target.value)}
-              placeholder="fx SSIF-hallen, Viborgvej 100" maxLength={100} style={{ width: '100%' }} />
-          </div>
-
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Tilmeldingslink <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
-            <input className="form-input" type="url" value={link} onChange={e => setLink(e.target.value)}
-              placeholder="https://…" style={{ width: '100%' }} />
-          </div>
-
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>Beskrivelse <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span></label>
-            <textarea className="form-input" value={beskrivelse} onChange={e => setBeskrivelse(e.target.value)}
-              placeholder="Uddybende information om begivenheden…" maxLength={5000} rows={5}
-              style={{ width: '100%', resize: 'vertical' }} />
-            <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'right', marginTop: 2 }}>{beskrivelse.length}/5000</div>
-          </div>
-
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 6 }}>
-              Billede <span style={{ fontWeight: 400, color: 'var(--text3)' }}>(valgfrit)</span>
-            </label>
-            <input type="file" accept="image/*"
-              onChange={e => { setBillede(e.target.files[0] || null); setConsent(false) }}
-              style={{ fontSize: 13 }} />
-            {billede && (
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, cursor: 'pointer' }}>
-                <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} style={{ marginTop: 2, flexShrink: 0 }} />
-                <span style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
-                  Jeg bekræfter, at alle afbildede personer har givet samtykke til offentliggørelse af billedet på klubbens hjemmeside.
-                </span>
-              </label>
+        {succes && (
+          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
+            <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: 14, color: '#15803d' }}>✓ Begivenheden er publiceret</p>
+            <p style={{ margin: '0 0 10px', fontSize: 13, color: '#166534' }}>{succes.title}</p>
+            {succes.wpUrl && (
+              <a href={/^https?:\/\//i.test(succes.wpUrl) ? succes.wpUrl : '#'} target="_blank" rel="noreferrer"
+                style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600 }}>
+                Se den på hjemmesiden →
+              </a>
             )}
           </div>
+        )}
 
-          {fejl && (
-            <div style={{ background: 'var(--red-bg, #fff0f0)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', fontSize: 13, color: 'var(--red)' }}>
-              {fejl}
-            </div>
-          )}
+        {fejl && (
+          <div style={{ background: 'var(--red-bg, #fff0f0)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', fontSize: 13, color: 'var(--red)', marginBottom: 16 }}>
+            {fejl}
+          </div>
+        )}
 
-          <button type="submit" className="btn btn-primary" disabled={busy} style={{ marginTop: 4 }}>
-            {busy ? 'Publicerer…' : 'Publicér begivenhed'}
-          </button>
-        </form>
+        <button className="btn btn-primary" onClick={startOpret} style={{ width: '100%', marginBottom: 20 }}>
+          + Opret ny begivenhed
+        </button>
+
+        <h2 style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>Mine begivenheder</h2>
+
+        {loading ? (
+          <p style={{ fontSize: 13, color: 'var(--text3)' }}>Henter…</p>
+        ) : mineEvents.length === 0 ? (
+          <p style={{ fontSize: 13, color: 'var(--text3)' }}>Du har ikke oprettet nogen begivenheder endnu.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {mineEvents.map(ev => (
+              <div key={ev.fsId} style={{
+                background: 'var(--bg)', border: '1.5px solid var(--border)',
+                borderRadius: 12, padding: '14px 16px',
+              }}>
+                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)', marginBottom: 2 }}>{ev.title}</div>
+                <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>
+                  {ev.afdeling}
+                  {ev.dato && ` · ${new Date(ev.dato).toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+                  {ev.slut && ` – ${new Date(ev.slut).toLocaleDateString('da-DK', { day: 'numeric', month: 'short' })}`}
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn" onClick={() => startRediger(ev)}
+                    style={{ fontSize: 13, padding: '6px 12px' }}>Rediger</button>
+                  <button className="btn" onClick={() => { setSletId(ev.fsId); setFejl('') }}
+                    style={{ fontSize: 13, padding: '6px 12px', color: 'var(--red)' }}>Slet</button>
+                  {ev.wpUrl && (
+                    <a href={/^https?:\/\//i.test(ev.wpUrl) ? ev.wpUrl : '#'} target="_blank" rel="noreferrer"
+                      className="btn" style={{ fontSize: 13, padding: '6px 12px', textDecoration: 'none' }}>
+                      Se på hjemmesiden →
+                    </a>
+                  )}
+                </div>
+                {sletId === ev.fsId && (
+                  <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--red-bg, #fff0f0)', border: '1px solid var(--red)', borderRadius: 8 }}>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--red)', margin: '0 0 10px' }}>
+                      Slet begivenheden permanent?
+                    </p>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button className="btn" onClick={() => handleSlet(ev.fsId)} disabled={busy}
+                        style={{ fontSize: 13, padding: '6px 12px', background: 'var(--red)', color: '#fff', border: 'none' }}>
+                        {busy ? 'Sletter…' : 'Ja, slet'}
+                      </button>
+                      <button className="btn" onClick={() => setSletId(null)} disabled={busy}
+                        style={{ fontSize: 13, padding: '6px 12px' }}>Annuller</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </main>
     </div>
   )
