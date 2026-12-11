@@ -2565,14 +2565,17 @@ function TraenerOverblikPage() {
   if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>Henter trænere…</div>
   if (loadError) return <div style={{ padding: 40, color: '#dc2626', fontSize: 14 }}>{loadError}</div>
 
-  // Cross-reference primært via conventus_id, sekundært via email (fallback)
+  // Cross-reference primært via conventus_id, sekundært via email, tertiært via navn
   const cidToUser = {}
   const emailToUser = {}
+  const nameToUser = {}
   users.forEach(u => {
     const cid = String(u.conventus_id || '').trim()
     if (cid) cidToUser[cid] = u
     const e = (u.email || '').toLowerCase()
     if (e) emailToUser[e] = u
+    const n = (u.displayName || '').toLowerCase().trim()
+    if (n) nameToUser[n] = u
   })
 
   const trainers = members.map(m => {
@@ -2581,6 +2584,10 @@ function TraenerOverblikPage() {
       for (const e of (m.allEmails || [])) {
         if (emailToUser[e.toLowerCase()]) { userDoc = emailToUser[e.toLowerCase()]; break }
       }
+    }
+    if (!userDoc) {
+      const n = (m.name || '').toLowerCase().trim()
+      if (n && nameToUser[n]) userDoc = nameToUser[n]
     }
     const lastSeen       = m.lastSeen || userDoc?.lastSeen || null
     const status         = lastSeen ? 'logget_ind' : (!userDoc ? 'ingen' : 'oprettet')
