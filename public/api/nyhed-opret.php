@@ -80,9 +80,10 @@ if (($userDoc['fields']['nyhedBlokeret']['booleanValue'] ?? false) === true) {
 
 $autoriseret = false;
 
-// Ekstra hvidliste fra admin (additivt — standard-adgang bevares)
-if (isset($userDoc['fields']['nyhedAfdelinger'])) {
-    $values    = $userDoc['fields']['nyhedAfdelinger']['arrayValue']['values'] ?? [];
+// Ekstra hvidliste fra admin — gemt på members/{conventusId} (additivt, standard-adgang bevares)
+$memberDoc = fs_get("{$base}/members/{$conventusId}", $fsToken);
+if (isset($memberDoc['fields']['nyhedAfdelinger'])) {
+    $values    = $memberDoc['fields']['nyhedAfdelinger']['arrayValue']['values'] ?? [];
     $whitelist = array_values(array_filter(array_map(fn($v) => $v['stringValue'] ?? '', $values)));
     if (in_array($afdeling, $whitelist, true)) {
         $autoriseret = true;

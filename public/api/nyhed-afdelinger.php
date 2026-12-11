@@ -26,11 +26,11 @@ $fsToken     = $auth['fsToken'];
 $projectId   = $auth['projectId'];
 $base        = $auth['base'];
 
-// Hent evt. ekstra afdelinger sat af admin (additivt — standard-adgang bevares)
-$userDoc = fs_get("{$base}/users/{$uid}", $fsToken);
+// Hent evt. ekstra afdelinger sat af admin — gemt på members/{conventusId} (additivt, standard-adgang bevares)
+$memberDoc = fs_get("{$base}/members/{$conventusId}", $fsToken);
 $ekstraAfdelinger = [];
-if (isset($userDoc['fields']['nyhedAfdelinger'])) {
-    $values = $userDoc['fields']['nyhedAfdelinger']['arrayValue']['values'] ?? [];
+if (isset($memberDoc['fields']['nyhedAfdelinger'])) {
+    $values = $memberDoc['fields']['nyhedAfdelinger']['arrayValue']['values'] ?? [];
     $ekstraAfdelinger = array_values(array_filter(array_map(fn($v) => $v['stringValue'] ?? '', $values)));
 }
 

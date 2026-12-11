@@ -2453,18 +2453,12 @@ function TraenerRow({ t, borderTop, alleAfdelinger }) {
       </div>
       {nyhedOpen && (
         <div style={{ padding: '12px 16px 16px', background: '#f9fafb', borderTop: '1px solid #f3f4f6' }}>
-          {t.userId ? (
-            <NyhedAdgangEditor
-              user={{ id: t.userId, displayName: t.name, nyhedAfdelinger: aktuelNyhedAfd }}
-              alleAfdelinger={alleAfdelinger}
-              onSave={updates => { setNyhedAfd(updates.nyhedAfdelinger); setNyhedOpen(false) }}
-              onCancel={() => setNyhedOpen(false)}
-            />
-          ) : (
-            <div style={{ fontSize: 13, color: '#92400e' }}>
-              {t.name} er ikke koblet til en bruger i systemet — bed dem logge ind i appen én gang.
-            </div>
-          )}
+          <NyhedAdgangEditor
+            member={{ id: t.id, displayName: t.name, nyhedAfdelinger: aktuelNyhedAfd }}
+            alleAfdelinger={alleAfdelinger}
+            onSave={updates => { setNyhedAfd(updates.nyhedAfdelinger); setNyhedOpen(false) }}
+            onCancel={() => setNyhedOpen(false)}
+          />
         </div>
       )}
     </div>
@@ -2554,7 +2548,7 @@ function TraenerOverblikPage() {
     const holdTitles     = holdIds.map(id => holdMap[id]?.titel || `Hold ${id}`)
     const afdIds         = [...new Set(holdIds.map(id => holdMap[id]?.afdeling_id).filter(Boolean))]
     const userId         = userDoc?.id || null
-    const nyhedAfdelinger = userDoc?.nyhedAfdelinger
+    const nyhedAfdelinger = m.nyhedAfdelinger
     return { ...m, userDoc, status, holdIds, holdTitles, afdIds, lastSeen, userId, nyhedAfdelinger }
   })
 
@@ -6605,9 +6599,12 @@ function TaTraenerePage() {
   )
 }
 
-function NyhedAdgangEditor({ user, alleAfdelinger, onSave, onCancel }) {
-  const [adgang,      setAdgang]      = useState(user.nyhedAfdelinger !== undefined ? 'specifik' : 'standard')
-  const [afdelinger,  setAfdelinger]  = useState(user.nyhedAfdelinger ?? [])
+function NyhedAdgangEditor({ member, user, alleAfdelinger, onSave, onCancel }) {
+  // member = fra members-collection (trænere), user = fra users-collection (backoffice-brugere)
+  const entity     = member || user
+  const colNavn    = member ? 'members' : 'users'
+  const [adgang,      setAdgang]      = useState(entity.nyhedAfdelinger !== undefined ? 'specifik' : 'standard')
+  const [afdelinger,  setAfdelinger]  = useState(entity.nyhedAfdelinger ?? [])
   const [busy,        setBusy]        = useState(false)
 
   function toggleAfd(navn) {
@@ -6618,7 +6615,7 @@ function NyhedAdgangEditor({ user, alleAfdelinger, onSave, onCancel }) {
     setBusy(true)
     try {
       const val = adgang === 'standard' ? deleteField() : afdelinger
-      await updateDoc(doc(db, 'users', user.id), { nyhedAfdelinger: val })
+      await updateDoc(doc(db, colNavn, entity.id), { nyhedAfdelinger: val })
       onSave({ nyhedAfdelinger: adgang === 'standard' ? undefined : afdelinger })
     } catch (err) {
       alert('Kunne ikke gemme: ' + err.message)
@@ -6628,7 +6625,7 @@ function NyhedAdgangEditor({ user, alleAfdelinger, onSave, onCancel }) {
   return (
     <div>
       <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 12 }}>
-        Nyheder på hjemmesiden — {user.displayName}
+        Nyheder på hjemmesiden — {entity.displayName}
       </div>
       <div style={{ display: 'flex', gap: 20, marginBottom: 10 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
