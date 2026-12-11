@@ -57,9 +57,10 @@ $projectId   = $auth['projectId'];
 $base        = $auth['base'];
 
 // ── Validér input ─────────────────────────────────────────────────────────────
-$title    = strip_tags(trim($_POST['title']    ?? ''));
-$tekst    = strip_tags(trim($_POST['tekst']    ?? ''));
-$afdeling = strip_tags(trim($_POST['afdeling'] ?? ''));
+$title        = strip_tags(trim($_POST['title']        ?? ''));
+$tekst        = strip_tags(trim($_POST['tekst']        ?? ''));
+$afdeling     = strip_tags(trim($_POST['afdeling']     ?? ''));
+$delFacebook  = ($_POST['del_facebook'] ?? '') === '1';
 
 if (!$title)    { http_response_code(400); echo json_encode(['error' => 'Titel mangler']);    exit; }
 if (!$tekst)    { http_response_code(400); echo json_encode(['error' => 'Tekst mangler']);    exit; }
@@ -228,12 +229,48 @@ $fsId   = fs_create($projectId, $fsToken, 'nyheder', [
     'createdAt'    => ['timestampValue' => $now],
 ]);
 
-echo json_encode([
-    'ok'       => true,
-    'wpPostId' => $wpPostId,
-    'wpUrl'    => $wpUrl,
-    'fsId'     => $fsId,
-], JSON_UNESCAPED_UNICODE);
+// ── Del på Facebook (valgfrit) ────────────────────────────────────────────────
+$fbDelt = false;
+$fbFejl = null;
+if ($delFacebook && $wpUrl) {
+    $fbPageId    = getenv('FB_PAGE_ID')    ?: '';
+    $fbPageToken = getenv('FB_PAGE_TOKEN') ?: '';
+    if ($fbPageId && $fbPageToken) {
+        $kortTekst = mb_strlen($tekst, 'UTF-8') > 200
+            ? mb_substr($tekst, 0, 197, 'UTF-8') . '…'
+            : $tekst;
+        $fbMessage = $title . "\n\n" . $kortTekst;
+        $fbPayload = http_build_query([
+            'message'      => $fbMessage,
+            'link'         => $wpUrl,
+            'access_token' => $fbPageToken,
+        ]);
+        $fbRaw = @file_get_contents(
+            'https://graph.facebook.com/v21.0/' . rawurlencode($fbPageId) . '/feed',
+            false,
+            stream_context_create(['http' => [
+                'method'        => 'POST',
+                'header'        => "Content-Type: application/x-www-form-urlencoded\r\n",
+                'content'       => $fbPayload,
+                'timeout'       => 15,
+                'ignore_errors' => true,
+            ]])
+        );
+        $fbResult = $fbRaw ? json_decode($fbRaw, true) : null;
+        if (isset($fbResult['id'])) {
+            $fbDelt = true;
+        } else {
+            $fbFejl = $fbResult['error']['message'] ?? 'Ukendt Facebook-fejl';
+        }
+    } else {
+        $fbFejl = 'Facebook ikke konfigureret på serveren';
+    }
+}
+
+$response = ['ok' => true, 'wpPostId' => $wpPostId, 'wpUrl' => $wpUrl, 'fsId' => $fsId];
+if ($fbDelt)        $response['fbDelt'] = true;
+if ($fbFejl !== null) $response['fbFejl'] = $fbFejl;
+echo json_encode($response, JSON_UNESCAPED_UNICODE);
 
 // ── Hjælpefunktioner (mønster fra afdeling-send.php) ─────────────────────────
 

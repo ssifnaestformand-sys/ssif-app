@@ -3745,8 +3745,9 @@ function NyhedScreen({ user, onBack }) {
   const [title,     setTitle]     = useState('')
   const [tekst,     setTekst]     = useState('')
   const [afdeling,  setAfdeling]  = useState('')
-  const [billede,   setBillede]   = useState(null) // File
-  const [consent,   setConsent]   = useState(false)
+  const [billede,      setBillede]      = useState(null) // File
+  const [consent,      setConsent]      = useState(false)
+  const [delFacebook,  setDelFacebook]  = useState(false)
 
   useEffect(() => {
     hentMine()
@@ -3816,6 +3817,7 @@ function NyhedScreen({ user, onBack }) {
         fd.append('title', title)
         fd.append('tekst', tekst)
         fd.append('afdeling', afdeling)
+        if (delFacebook) fd.append('del_facebook', '1')
         if (billede) {
           const skaleret = await skalerBillede(billede)
           fd.append('billede', skaleret, 'nyhed.jpg')
@@ -3827,7 +3829,7 @@ function NyhedScreen({ user, onBack }) {
         })
         const d = await r.json()
         if (!r.ok || d.error) throw new Error(d.error || 'Fejl')
-        setSucces({ wpUrl: d.wpUrl, title })
+        setSucces({ wpUrl: d.wpUrl, title, fbDelt: d.fbDelt, fbFejl: d.fbFejl })
         setVisOpret(false)
         hentMine()
       }
@@ -3948,6 +3950,20 @@ function NyhedScreen({ user, onBack }) {
               </div>
             )}
 
+            {!erRediger && (
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={delFacebook}
+                  onChange={e => setDelFacebook(e.target.checked)}
+                  style={{ marginTop: 2, flexShrink: 0 }}
+                />
+                <span style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.5 }}>
+                  Del også på SSIF's Facebookside
+                </span>
+              </label>
+            )}
+
             {fejl && (
               <div style={{ background: 'var(--red-bg, #fff0f0)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', fontSize: 13, color: 'var(--red)' }}>
                 {fejl}
@@ -3985,7 +4001,13 @@ function NyhedScreen({ user, onBack }) {
         {succes && (
           <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
             <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: 14, color: '#15803d' }}>✓ Nyheden er publiceret</p>
-            <p style={{ margin: '0 0 10px', fontSize: 13, color: '#166534' }}>{succes.title}</p>
+            <p style={{ margin: '0 0 6px', fontSize: 13, color: '#166534' }}>{succes.title}</p>
+            {succes.fbDelt && (
+              <p style={{ margin: '0 0 6px', fontSize: 13, color: '#166534' }}>✓ Delt på Facebook</p>
+            )}
+            {succes.fbFejl && (
+              <p style={{ margin: '0 0 6px', fontSize: 13, color: '#b45309' }}>⚠ Nyheden er oprettet, men kunne ikke deles på Facebook: {succes.fbFejl}</p>
+            )}
             {succes.wpUrl && (
               <a href={succes.wpUrl} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600 }}>
                 Se den på hjemmesiden →

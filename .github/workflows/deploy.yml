@@ -44,6 +44,8 @@ jobs:
           sed -i "s|SMS_API_KEY_PLACEHOLDER|${{ secrets.SMS_API_KEY }}|g"       dist/api/.htaccess
           sed -i "s|ECONOMIC_APP_SECRET_TOKEN_PLACEHOLDER|${{ secrets.ECONOMIC_APP_SECRET_TOKEN }}|g" dist/api/.htaccess
           sed -i "s|ECONOMIC_AGREEMENT_GRANT_TOKEN_PLACEHOLDER|${{ secrets.ECONOMIC_AGREEMENT_GRANT_TOKEN }}|g" dist/api/.htaccess
+          sed -i "s|FB_PAGE_ID_PLACEHOLDER|${{ secrets.FB_PAGE_ID }}|g"       dist/api/.htaccess
+          sed -i "s|FB_PAGE_TOKEN_PLACEHOLDER|${{ secrets.FB_PAGE_TOKEN }}|g" dist/api/.htaccess
           sed -i "s|CONVENTUS_KEY_PLACEHOLDER|${{ secrets.CONVENTUS_KEY }}|g"   dist/.htaccess
           sed -i "s|WP_USERNAME_PLACEHOLDER|${{ secrets.WP_USERNAME }}|g"               dist/api/_wp_credentials.php
           sed -i "s|WP_APPLICATION_PASSWORD_PLACEHOLDER|${{ secrets.WP_APPLICATION_PASSWORD }}|g" dist/api/_wp_credentials.php
