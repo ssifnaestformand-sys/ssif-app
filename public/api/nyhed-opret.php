@@ -71,22 +71,26 @@ if (mb_strlen($tekst) > 5000) { http_response_code(400); echo json_encode(['erro
 // ── Autorisér ─────────────────────────────────────────────────────────────────
 $userDoc = fs_get("{$base}/users/{$uid}", $fsToken);
 
+// Blokeret (legacy spærring)
+if (($userDoc['fields']['nyhedBlokeret']['booleanValue'] ?? false) === true) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Du har ikke tilladelse til at oprette nyheder']);
+    exit;
+}
+
+$autoriseret = false;
+
+// Ekstra hvidliste fra admin (additivt — standard-adgang bevares)
 if (isset($userDoc['fields']['nyhedAfdelinger'])) {
-    // Admin har sat en eksplicit hvidliste
     $values    = $userDoc['fields']['nyhedAfdelinger']['arrayValue']['values'] ?? [];
     $whitelist = array_values(array_filter(array_map(fn($v) => $v['stringValue'] ?? '', $values)));
-    if (empty($whitelist) || !in_array($afdeling, $whitelist, true)) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Du har ikke tilladelse til at poste nyheder for denne afdeling']);
-        exit;
+    if (in_array($afdeling, $whitelist, true)) {
+        $autoriseret = true;
     }
-} else {
-    // Standard: tjek nyhedBlokeret (legacy) + lederHolds
-    if (($userDoc['fields']['nyhedBlokeret']['booleanValue'] ?? false) === true) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Du har ikke tilladelse til at oprette nyheder']);
-        exit;
-    }
+}
+
+// Standard: tjek lederHolds (kører altid — whitelist tilføjer, erstatter ikke)
+if (!$autoriseret) {
     $lederHolds = get_leder_holds($email, $conventusId, $projectId, $fsToken);
     if (empty($lederHolds)) {
         http_response_code(403);

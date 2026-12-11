@@ -26,13 +26,12 @@ $fsToken     = $auth['fsToken'];
 $projectId   = $auth['projectId'];
 $base        = $auth['base'];
 
-// Tjek om admin har sat en eksplicit hvidliste
+// Hent evt. ekstra afdelinger sat af admin (additivt — standard-adgang bevares)
 $userDoc = fs_get("{$base}/users/{$uid}", $fsToken);
+$ekstraAfdelinger = [];
 if (isset($userDoc['fields']['nyhedAfdelinger'])) {
     $values = $userDoc['fields']['nyhedAfdelinger']['arrayValue']['values'] ?? [];
-    $navne  = array_values(array_filter(array_map(fn($v) => $v['stringValue'] ?? '', $values)));
-    echo json_encode(['ok' => true, 'afdelinger' => $navne], JSON_UNESCAPED_UNICODE);
-    exit;
+    $ekstraAfdelinger = array_values(array_filter(array_map(fn($v) => $v['stringValue'] ?? '', $values)));
 }
 
 $lederHolds = get_leder_holds($email, $conventusId, $projectId, $fsToken);
@@ -62,6 +61,11 @@ foreach (array_keys($lederHolds) as $holdId) {
     if ($afdNavn && !in_array($afdNavn, $afdNavne, true)) {
         $afdNavne[] = $afdNavn;
     }
+}
+
+// Flet med ekstra afdelinger sat af admin
+foreach ($ekstraAfdelinger as $navn) {
+    if (!in_array($navn, $afdNavne, true)) $afdNavne[] = $navn;
 }
 
 sort($afdNavne);

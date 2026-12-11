@@ -2416,9 +2416,12 @@ function TraenerStatusBadge({ status }) {
   return <span style={{ color: '#aaa', fontWeight: 700, fontSize: 12 }}>⚪ Ikke logget ind</span>
 }
 
-function TraenerRow({ t, borderTop, alleAfdelinger }) {
-  const [nyhedOpen, setNyhedOpen] = useState(false)
-  const [nyhedAfd,  setNyhedAfd]  = useState(undefined) // local override after save
+function TraenerRow({ t, borderTop, alleAfdelinger, unmatchedUsers, onReload }) {
+  const [nyhedOpen,  setNyhedOpen]  = useState(false)
+  const [nyhedAfd,   setNyhedAfd]   = useState(undefined)
+  const [koblerOpen, setKoblerOpen] = useState(false)
+  const [koblerUid,  setKoblerUid]  = useState('')
+  const [koblerBusy, setKoblerBusy] = useState(false)
 
   const aktuelNyhedAfd = nyhedAfd !== undefined ? nyhedAfd : t.nyhedAfdelinger
   const nyhedLabel = aktuelNyhedAfd === undefined
@@ -2426,6 +2429,19 @@ function TraenerRow({ t, borderTop, alleAfdelinger }) {
     : aktuelNyhedAfd.length === 0
       ? <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 600 }}>Blokeret</span>
       : <span style={{ fontSize: 11, color: '#2563eb' }}>{aktuelNyhedAfd.join(', ')}</span>
+
+  async function kobl() {
+    if (!koblerUid) return
+    setKoblerBusy(true)
+    try {
+      await updateDoc(doc(db, 'users', koblerUid), { conventus_id: parseInt(t.id) || t.id })
+      onReload?.()
+    } catch(e) {
+      alert('Kunne ikke koble: ' + e.message)
+    } finally {
+      setKoblerBusy(false)
+    }
+  }
 
   return (
     <div style={{ borderTop: borderTop ? '1px solid #f3f4f6' : 'none' }}>
@@ -2445,10 +2461,15 @@ function TraenerRow({ t, borderTop, alleAfdelinger }) {
         </div>
         <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
           {nyhedLabel}
-          {t.userId && (
+          {t.userId ? (
             <button onClick={() => setNyhedOpen(o => !o)}
               style={{ padding: '3px 9px', borderRadius: 6, border: '1px solid #ddd', background: '#fff', fontSize: 11, cursor: 'pointer', color: '#444' }}>
               {nyhedOpen ? 'Luk' : 'Nyheder'}
+            </button>
+          ) : (
+            <button onClick={() => setKoblerOpen(o => !o)}
+              style={{ padding: '3px 9px', borderRadius: 6, border: '1px dashed #bbb', background: '#fafafa', fontSize: 11, cursor: 'pointer', color: '#888' }}>
+              {koblerOpen ? 'Luk' : 'Kobl login'}
             </button>
           )}
         </div>
@@ -2461,6 +2482,30 @@ function TraenerRow({ t, borderTop, alleAfdelinger }) {
             onSave={updates => { setNyhedAfd(updates.nyhedAfdelinger); setNyhedOpen(false) }}
             onCancel={() => setNyhedOpen(false)}
           />
+        </div>
+      )}
+      {koblerOpen && !t.userId && (
+        <div style={{ padding: '12px 16px 16px', background: '#fffbeb', borderTop: '1px solid #fef3c7' }}>
+          {unmatchedUsers?.length > 0 ? (
+            <>
+              <div style={{ fontSize: 13, marginBottom: 8 }}>Vælg hvilken bruger der er {t.name}:</div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <select value={koblerUid} onChange={e => setKoblerUid(e.target.value)}
+                  style={{ flex: '1 1 200px', padding: '6px 8px', borderRadius: 6, border: '1px solid #ddd', fontSize: 13 }}>
+                  <option value="">– vælg bruger –</option>
+                  {unmatchedUsers.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
+                </select>
+                <button className="btn btn-primary btn-sm" disabled={!koblerUid || koblerBusy} onClick={kobl}>
+                  {koblerBusy ? 'Gemmer…' : 'Kobl'}
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setKoblerOpen(false)}>Annuller</button>
+              </div>
+            </>
+          ) : (
+            <div style={{ fontSize: 13, color: '#92400e' }}>
+              {t.name} har ikke oprettet en bruger i appen endnu — bed dem logge ind én gang, eller tilføj dem i Brugere-listen.
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -2554,6 +2599,10 @@ function TraenerOverblikPage() {
 
   // Afviste = users-docs med lastAttempt (skrevet af App.jsx ved denied) + ikke aktiv trainer
   const matchedUids = new Set(trainers.filter(t => t.userDoc).map(t => t.userDoc.id))
+  const unmatchedUsers = users
+    .filter(u => !matchedUids.has(u.id) && !u.isAdmin && u.role !== 'admin')
+    .map(u => ({ id: u.id, label: u.displayName || u.email || u.id }))
+    .sort((a, b) => (a.label || '').localeCompare(b.label || '', 'da'))
   const denied = users.filter(u => {
     if (u.isAdmin === true || u.role === 'admin') return false
     if (!u.lastAttempt) return false
@@ -2664,7 +2713,7 @@ function TraenerOverblikPage() {
             </button>
             {open && (
               <div style={{ background: '#fff', borderRadius: '0 0 10px 10px', border: '1px solid #e5e7eb', borderTop: 'none' }}>
-                {group.map((t, i) => <TraenerRow key={t.id + afdId} t={t} borderTop={i > 0} alleAfdelinger={alleAfdelinger} />)}
+                {group.map((t, i) => <TraenerRow key={t.id + afdId} t={t} borderTop={i > 0} alleAfdelinger={alleAfdelinger} unmatchedUsers={unmatchedUsers} onReload={() => setLoadKey(k => k + 1)} />)}
               </div>
             )}
           </div>
@@ -2675,7 +2724,7 @@ function TraenerOverblikPage() {
       {!useGroups && filtered.length > 0 && (
         <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', overflow: 'hidden' }}>
           {[...filtered].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'da')).map((t, i) => (
-            <TraenerRow key={t.id} t={t} borderTop={i > 0} alleAfdelinger={alleAfdelinger} />
+            <TraenerRow key={t.id} t={t} borderTop={i > 0} alleAfdelinger={alleAfdelinger} unmatchedUsers={unmatchedUsers} onReload={() => setLoadKey(k => k + 1)} />
           ))}
         </div>
       )}
@@ -6626,7 +6675,7 @@ function NyhedAdgangEditor({ user, alleAfdelinger, onSave, onCancel }) {
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
           <input type="radio" checked={adgang === 'specifik'} onChange={() => setAdgang('specifik')} />
-          Specifik adgang
+          Ekstra afdelinger (udover standard)
         </label>
       </div>
       {adgang === 'specifik' && (
@@ -6642,7 +6691,7 @@ function NyhedAdgangEditor({ user, alleAfdelinger, onSave, onCancel }) {
           }
           {alleAfdelinger.length > 0 && afdelinger.length === 0 && (
             <span style={{ fontSize: 11, color: 'var(--text3)', alignSelf: 'center', marginLeft: 4 }}>
-              Ingen afkrydset = blokeret
+              Ingen valgt = kun standard-adgang
             </span>
           )}
         </div>
