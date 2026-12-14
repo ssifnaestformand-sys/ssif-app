@@ -43,23 +43,22 @@ foreach (array_keys($lederHolds) as $holdId) {
     if (!$holdDoc) continue;
     $f = $holdDoc['fields'];
 
-    // Prøv afdeling-string direkte (nyere syncs sætter dette)
+    // Primær: slå afdeling_id op i afdelinger-collection (samme navn som i overblikket)
+    $afdId = $f['afdeling_id']['integerValue'] ?? $f['afdeling_id']['stringValue'] ?? null;
+    if ($afdId && !in_array($afdId, $seenAfdIds, true)) {
+        $seenAfdIds[] = $afdId;
+        $afdDoc  = fs_get("{$base}/afdelinger/{$afdId}", $fsToken);
+        $afdNavn = $afdDoc['fields']['navn']['stringValue'] ?? null;
+        if ($afdNavn && !in_array($afdNavn, $afdNavne, true)) {
+            $afdNavne[] = $afdNavn;
+            continue;
+        }
+    }
+
+    // Fallback: brug holds.afdeling-streng hvis afdeling_id-opslag ikke lykkedes
     $navn = $f['afdeling']['stringValue'] ?? null;
     if ($navn && !in_array($navn, $afdNavne, true)) {
         $afdNavne[] = $navn;
-        continue;
-    }
-
-    // Fallback: slå afdeling_id op i afdelinger-collection
-    $afdId = $f['afdeling_id']['integerValue'] ?? $f['afdeling_id']['stringValue'] ?? null;
-    if (!$afdId || in_array($afdId, $seenAfdIds, true)) continue;
-    $seenAfdIds[] = $afdId;
-
-    $afdDoc = fs_get("{$base}/afdelinger/{$afdId}", $fsToken);
-    if (!$afdDoc) continue;
-    $afdNavn = $afdDoc['fields']['navn']['stringValue'] ?? null;
-    if ($afdNavn && !in_array($afdNavn, $afdNavne, true)) {
-        $afdNavne[] = $afdNavn;
     }
 }
 
