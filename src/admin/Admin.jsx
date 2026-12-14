@@ -2421,32 +2421,34 @@ function TraenerRow({ t, borderTop, alleAfdelinger }) {
   const [nyhedAfd,  setNyhedAfd]  = useState(undefined)
 
   const aktuelNyhedAfd = nyhedAfd !== undefined ? nyhedAfd : t.nyhedAfdelinger
-  const nyhedLabel = aktuelNyhedAfd === undefined
-    ? <span style={{ fontSize: 11, color: '#888' }}>Standard</span>
-    : aktuelNyhedAfd.length === 0
-      ? <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 600 }}>Blokeret</span>
-      : <span style={{ fontSize: 11, color: '#2563eb' }}>{aktuelNyhedAfd.join(', ')}</span>
+  const ekstraAfd = aktuelNyhedAfd?.length > 0 ? aktuelNyhedAfd : []
 
   return (
     <div style={{ borderTop: borderTop ? '1px solid #f3f4f6' : 'none' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', flexWrap: 'wrap' }}>
-        <div style={{ flex: '1 1 150px', minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{t.name || '–'}</div>
-          <div style={{ fontSize: 11, color: '#888', marginTop: 1 }}>{(t.allEmails || []).join(' · ')}</div>
+      <div style={{ padding: '9px 16px' }}>
+        {/* Linje 1: navn + status */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+          <div style={{ fontWeight: 700, fontSize: 14, flex: 1, minWidth: 0 }}>{t.name || '–'}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+            <TraenerStatusBadge status={t.status} />
+            {t.status === 'logget_ind' && t.lastSeen && (
+              <span style={{ fontSize: 11, color: '#aaa' }}>{fmtRelative(t.lastSeen)}</span>
+            )}
+          </div>
         </div>
-        <div style={{ flex: '1 1 120px', minWidth: 0, fontSize: 12, color: '#666' }}>
-          {t.holdTitles.length > 0 ? t.holdTitles.join(', ') : '–'}
-        </div>
-        <div style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-          <TraenerStatusBadge status={t.status} />
-          {t.status === 'logget_ind' && t.lastSeen && (
-            <span style={{ fontSize: 10, color: '#aaa' }}>{fmtRelative(t.lastSeen)}</span>
-          )}
-        </div>
-        <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-          {nyhedLabel}
+        {/* Linje 2: email + afd-chips + nyheder-knap */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 11, color: '#aaa', flexShrink: 0 }}>{(t.allEmails || []).join(', ')}</span>
+          <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
+            {(t.afdNavn || []).map(navn => (
+              <span key={navn} style={{ background: '#f3f4f6', borderRadius: 4, padding: '1px 7px', fontSize: 11, color: '#555' }}>{navn}</span>
+            ))}
+            {ekstraAfd.map(navn => (
+              <span key={navn} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 4, padding: '1px 7px', fontSize: 11, color: '#1d4ed8' }}>+{navn}</span>
+            ))}
+          </div>
           <button onClick={() => setNyhedOpen(o => !o)}
-            style={{ padding: '3px 9px', borderRadius: 6, border: '1px solid #ddd', background: '#fff', fontSize: 11, cursor: 'pointer', color: '#444' }}>
+            style={{ padding: '2px 8px', borderRadius: 5, border: '1px solid #e5e7eb', background: '#fff', fontSize: 11, cursor: 'pointer', color: '#555', flexShrink: 0 }}>
             {nyhedOpen ? 'Luk' : 'Nyheder'}
           </button>
         </div>
@@ -2547,9 +2549,10 @@ function TraenerOverblikPage() {
     const holdIds        = (m.lederHolds || []).map(id => String(id))
     const holdTitles     = holdIds.map(id => holdMap[id]?.titel || `Hold ${id}`)
     const afdIds         = [...new Set(holdIds.map(id => holdMap[id]?.afdeling_id).filter(Boolean))]
+    const afdNavn        = [...new Set(afdIds.map(id => afdMap[id]).filter(Boolean))]
     const userId         = userDoc?.id || null
     const nyhedAfdelinger = m.nyhedAfdelinger
-    return { ...m, userDoc, status, holdIds, holdTitles, afdIds, lastSeen, userId, nyhedAfdelinger }
+    return { ...m, userDoc, status, holdIds, holdTitles, afdIds, afdNavn, lastSeen, userId, nyhedAfdelinger }
   })
 
   const total     = trainers.length
