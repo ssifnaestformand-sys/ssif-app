@@ -158,6 +158,10 @@ if (!empty($_FILES['billede']) && $_FILES['billede']['error'] === UPLOAD_ERR_OK)
 }
 
 // ── Idraet term-ID ────────────────────────────────────────────────────────────
+// Normalisér til brug i både term-opslag og footer-visningsnavn
+$afdNorm = mb_strtolower(trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $afdeling)), 'UTF-8');
+$fsMap   = $hjDoc['fields']['idraet_mapping']['mapValue']['fields'] ?? [];
+
 // 1. Eksplicit afdeling-mapping (admin-konfigureret i Backoffice → Hjemmeside)
 $afdExplicitMap = $hjDoc['fields']['afdeling_idraet_mapping']['mapValue']['fields'] ?? [];
 $afdLower = mb_strtolower($afdeling, 'UTF-8');
@@ -171,9 +175,6 @@ foreach ($afdExplicitMap as $key => $val) {
 
 // 2. Fallback: strip Conventus-præfiks ("07.1 – Floorball", "07. GYMNASTIK") og slå op
 if (!$termId) {
-    $afdNorm = mb_strtolower($afdeling, 'UTF-8');
-    $afdNorm = trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $afdNorm));
-    $fsMap   = $hjDoc['fields']['idraet_mapping']['mapValue']['fields'] ?? [];
     $idraetMapping = WP_IDRAET_DEFAULT;
     foreach ($fsMap as $key => $val) {
         $idraetMapping[mb_strtolower($key, 'UTF-8')] = (int)($val['integerValue'] ?? 0);
@@ -182,8 +183,12 @@ if (!$termId) {
 }
 
 // ── Byg WP post-indhold ───────────────────────────────────────────────────────
-// Vis afdeling uden Conventus-præfiks i footeren
+// Visningsnavn: brug nøglen fra idraet_mapping (fx "Badminton" i stedet for "03.BADMINTON")
 $afdDisplay = trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $afdeling)) ?: $afdeling;
+foreach ($fsMap as $mapKey => $_) {
+    $mapNorm = mb_strtolower(trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $mapKey)), 'UTF-8');
+    if ($mapNorm === $afdNorm) { $afdDisplay = $mapKey; break; }
+}
 $footerHtml = '<hr><p><em>Skrevet af ' . htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8')
             . ', ' . htmlspecialchars($afdDisplay, ENT_QUOTES, 'UTF-8') . '</em></p>';
 $content    = nl2br(htmlspecialchars($tekst, ENT_QUOTES, 'UTF-8')) . $footerHtml;
