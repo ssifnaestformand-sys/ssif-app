@@ -8,7 +8,8 @@ import {
   collection, query, where, orderBy, getDocs, getDoc, serverTimestamp,
   doc, setDoc, updateDoc,
 } from 'firebase/firestore'
-import { auth, db } from './firebase.js'
+import { auth, db, getAppMessaging } from './firebase.js'
+import { getToken } from 'firebase/messaging'
 import './trainer.css'
 
 // ── App ───────────────────────────────────────────────────────────────────────
@@ -390,6 +391,7 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
   const [udlaegBadge,        setUdlaegBadge]       = useState(0)
   const [afdelingsformandFor, setAfdelingsformandFor] = useState([])
   const [senestNyheder,       setSenestNyheder]       = useState([])
+  const [visNotifPrompt,     setVisNotifPrompt]    = useState(false)
 
   useEffect(() => {
     user.getIdToken().then(idToken =>
@@ -414,6 +416,56 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
       .then(posts => setSenestNyheder(Array.isArray(posts) ? posts : []))
       .catch(() => {})
   }, [])
+
+  // Push-notifikationer: tjek tilladelse og refresh token stille ved login
+  useEffect(() => {
+    if (!('Notification' in window)) return
+    if (Notification.permission === 'default') {
+      try { if (!localStorage.getItem('notif-afvist')) setVisNotifPrompt(true) } catch {}
+    } else if (Notification.permission === 'granted') {
+      const messaging = getAppMessaging()
+      if (!messaging) return
+      user.getIdToken().then(idToken => {
+        return getToken(messaging, { vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY })
+          .then(token => {
+            if (!token) return
+            const fd = new FormData()
+            fd.append('fcmToken', token)
+            return fetch('/api/save-push-token.php', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${idToken}` },
+              body: fd,
+            })
+          })
+      }).catch(() => {})
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleNotifJa() {
+    setVisNotifPrompt(false)
+    if (!('Notification' in window)) return
+    const permission = await Notification.requestPermission()
+    if (permission !== 'granted') return
+    const messaging = getAppMessaging()
+    if (!messaging) return
+    try {
+      const token = await getToken(messaging, { vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY })
+      if (!token) return
+      const idToken = await user.getIdToken()
+      const fd = new FormData()
+      fd.append('fcmToken', token)
+      await fetch('/api/save-push-token.php', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${idToken}` },
+        body: fd,
+      })
+    } catch {}
+  }
+
+  function handleNotifNej() {
+    try { localStorage.setItem('notif-afvist', '1') } catch {}
+    setVisNotifPrompt(false)
+  }
 
   async function handleRefresh() {
     setRefreshing(true)
@@ -483,6 +535,36 @@ function DashboardScreen({ user, displayName, holds, onLogout, onRefresh }) {
         <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', marginBottom: 18 }}>
           Hej {displayName} 👋
         </p>
+
+        {visNotifPrompt && (
+          <div style={{
+            background: 'var(--bg)', border: '1.5px solid var(--border)',
+            borderRadius: 12, padding: '14px 16px', marginBottom: 18,
+            display: 'flex', alignItems: 'flex-start', gap: 12,
+          }}>
+            <span style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>🔔</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 2 }}>
+                Vil du have besked, når der er nyt på hjemmesiden?
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>
+                Notifikation når en træner publicerer en nyhed.
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={handleNotifJa} style={{
+                  background: 'var(--green)', color: '#fff',
+                  border: 'none', borderRadius: 8, padding: '7px 16px',
+                  fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                }}>Ja tak</button>
+                <button onClick={handleNotifNej} style={{
+                  background: 'none', border: '1.5px solid var(--border)',
+                  borderRadius: 8, padding: '6px 14px',
+                  fontSize: 13, fontWeight: 600, cursor: 'pointer', color: 'var(--text3)',
+                }}>Nej tak</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <h2 style={{ fontSize: 17, fontWeight: 800, marginBottom: 12 }}>Mine hold</h2>
 

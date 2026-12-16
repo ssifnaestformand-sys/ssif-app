@@ -277,6 +277,15 @@ if ($delFacebook && $wpUrl) {
     }
 }
 
+// ── Send push-notifikationer til trænere der har tilmeldt sig ─────────────────
+require_once __DIR__ . '/_push_helpers.php';
+try {
+    $pushTokens = get_trainer_fcm_tokens($projectId, $fsToken);
+    if (!empty($pushTokens)) {
+        send_fcm_push($pushTokens, "Ny nyhed: {$afdDisplay}", $title, $wpUrl);
+    }
+} catch (Throwable $e) { /* push-fejl stopper aldrig svaret til klienten */ }
+
 $response = ['ok' => true, 'wpPostId' => $wpPostId, 'wpUrl' => $wpUrl, 'fsId' => $fsId];
 if ($fbDelt)        $response['fbDelt'] = true;
 if ($fbFejl !== null) $response['fbFejl'] = $fbFejl;
