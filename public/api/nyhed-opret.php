@@ -185,9 +185,16 @@ if (!$termId) {
 // ── Byg WP post-indhold ───────────────────────────────────────────────────────
 // Visningsnavn: brug nøglen fra idraet_mapping (fx "Badminton" i stedet for "03.BADMINTON")
 $afdDisplay = trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $afdeling)) ?: $afdeling;
+$afdDisplayFundet = false;
 foreach ($fsMap as $mapKey => $_) {
     $mapNorm = mb_strtolower(trim((string)preg_replace('/^\d+\.[\d.]*\s*(?:[–\-]\s*)?/u', '', $mapKey)), 'UTF-8');
-    if ($mapNorm === $afdNorm) { $afdDisplay = $mapKey; break; }
+    if ($mapNorm === $afdNorm) { $afdDisplay = $mapKey; $afdDisplayFundet = true; break; }
+}
+// Fallback: baglæns opslag via term-ID (fx "02.BESTYRELSER-UDVALG" → 44 → "Hovedforening")
+if (!$afdDisplayFundet && $termId > 0) {
+    foreach ($fsMap as $mapKey => $mapVal) {
+        if ((int)($mapVal['integerValue'] ?? 0) === $termId) { $afdDisplay = $mapKey; break; }
+    }
 }
 $footerHtml = '<hr><p><em>Skrevet af ' . htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8')
             . ', ' . htmlspecialchars($afdDisplay, ENT_QUOTES, 'UTF-8') . '</em></p>';
